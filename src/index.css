@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.16), transparent),
+      radial-gradient(ellipse 60% 40% at 90% 10%, rgba(236, 72, 153, 0.12), transparent),
+      #070912;
+    min-height: 100vh;
+  }
+}
+
+/* 3D Card Tilt & Holo Shaders */
+.ycha-card-scene {
+  perspective: 900px;
+}
+
+.ycha-card-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.16s ease-out, box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+.ycha-card-sheen {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  mix-blend-mode: color-dodge;
+  opacity: 0.72;
+  transition: opacity 0.2s ease;
+}
+
+.ycha-tier-LR {
+  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(145deg, #1b1138 0%, #0f172a 48%, #2b0f2c 100%);
+  box-shadow:
+    0 0 28px rgba(244, 114, 182, 0.45),
+    0 0 44px rgba(56, 189, 248, 0.3),
+    inset 0 0 18px rgba(255, 255, 255, 0.2);
+}
+
+.ycha-tier-LR .ycha-holo-foil {
+  background: conic-gradient(
+    from calc(var(--rx, 0deg) * 2 + 120deg) at var(--mx, 50%) var(--my, 50%),
+    rgba(255, 0, 128, 0.34),
+    rgba(255, 200, 0, 0.34),
+    rgba(0, 255, 213, 0.36),
+    rgba(99, 102, 241, 0.36),
+    rgba(255, 0, 128, 0.34)
+  );
+}
+
+.ycha-tier-UR {
+  border-color: rgba(251, 113, 133, 0.72);
+  background: linear-gradient(145deg, #2d0b18 0%, #170e1d 55%, #341d0f 100%);
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.36), inset 0 0 14px rgba(253, 224, 71, 0.16);
+}
+
+.ycha-tier-UR .ycha-holo-foil {
+  background: linear-gradient(
+    125deg,
+    transparent 20%,
+    rgba(251, 113, 133, 0.32) 42%,
+    rgba(254, 240, 138, 0.42) 50%,
+    rgba(244, 63, 94, 0.25) 58%,
+    transparent 80%
+  );
+  background-size: 200% 200%;
+  background-position: var(--mx, 50%) var(--my, 50%);
+}
+
+.ycha-tier-SSR {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: linear-gradient(155deg, #2c1e06 0%, #15120b 55%, #2b1d07 100%);
+  box-shadow: 0 0 20px rgba(234, 179, 8, 0.32), inset 0 0 12px rgba(250, 204, 21, 0.16);
+}
+
+.ycha-tier-SSR .ycha-holo-foil {
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgba(254, 240, 138, 0.38),
+    rgba(234, 179, 8, 0.14) 45%,
+    transparent 75%
+  );
+}
+
+.ycha-tier-SR {
+  border-color: rgba(192, 132, 252, 0.65);
+  background: linear-gradient(155deg, #23113a 0%, #110f24 60%, #1b1235 100%);
+  box-shadow: 0 0 16px rgba(168, 85, 247, 0.28);
+}
+
+.ycha-tier-SR .ycha-holo-foil {
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgba(216, 180, 254, 0.3),
+    transparent 65%
+  );
+}
+
+.ycha-tier-R {
+  border-color: rgba(96, 165, 250, 0.55);
+  background: linear-gradient(155deg, #0d1d38 0%, #0f172a 65%, #122645 100%);
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.22);
+}
+
+.ycha-tier-R .ycha-holo-foil {
+  background: linear-gradient(
+    115deg,
+    transparent 35%,
+    rgba(147, 197, 253, 0.22) 50%,
+    transparent 65%
+  );
+  background-size: 220% 220%;
+  background-position: var(--mx, 50%) var(--my, 50%);
+}
+
+.ycha-tier-N {
+  border-color: rgba(148, 163, 184, 0.34);
+  background: linear-gradient(155deg, #161c28 0%, #0f141e 100%);
+}
+
+/* XR 10장 각성: 블랙 골드 3D 홀로 프레임 */
+.ycha-xr-frame {
+  border: 2px solid #facc15 !important;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(250, 204, 21, 0.22), transparent 55%),
+    linear-gradient(145deg, #050507 0%, #14110a 50%, #060609 100%) !important;
+  box-shadow:
+    0 0 0 1px rgba(250, 204, 21, 0.4),
+    0 0 26px rgba(250, 204, 21, 0.45),
+    inset 0 0 18px rgba(234, 179, 8, 0.28) !important;
+}
+
+@keyframes ychaPop {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.86) rotateY(22deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateY(0deg);
+  }
+}
+
+.ycha-card-pop {
+  animation: ychaPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ychaPackShake {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-3deg) scale(1.03); }
+  40% { transform: rotate(3deg) scale(1.05); }
+  60% { transform: rotate(-2deg) scale(1.06); }
+  80% { transform: rotate(2deg) scale(1.03); }
+}
+
+.ycha-pack-opening {
+  animation: ychaPackShake 0.45s ease-in-out infinite;
+}
