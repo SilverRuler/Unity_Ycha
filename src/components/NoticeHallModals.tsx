@@ -132,13 +132,16 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
   xrCount,
 }) => {
   const [inspectTarget, setInspectTarget] = useState<string | null>(null);
+  const [inspectTab, setInspectTab] = useState<'cards' | 'shelf'>('cards');
   const [inspectCards, setInspectCards] = useState<Array<{ card: YchaCardDef; count: number; level: number }>>([]);
+  const [inspectShelf, setInspectShelf] = useState<Array<{ card: YchaCardDef; count: number; level: number }>>([]);
   const [inspectLoading, setInspectLoading] = useState(false);
 
   if (!open) return null;
 
   const inspectMember = async (memberName: string) => {
     setInspectTarget(memberName);
+    setInspectTab('cards');
     setInspectLoading(true);
     try {
       const res = await fetch(`/api/ycha/state?member=${encodeURIComponent(memberName)}&_t=${Date.now()}`, {
@@ -146,6 +149,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
       });
       const json = await res.json();
       const cardMap: Record<string, { count?: number; level?: number }> = json?.profile?.cards || {};
+      const byId = new Map(cards.map((c) => [c.id, c]));
       const owned = cards
         .map((c) => ({ card: c, count: Number(cardMap[c.id]?.count) || 0, level: Number(cardMap[c.id]?.level) || 0 }))
         .filter((x) => x.count > 0)
@@ -158,8 +162,19 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
           return a.card.name.localeCompare(b.card.name, 'ko');
         });
       setInspectCards(owned);
+
+      const shelfIds: string[] = Array.isArray(json?.profile?.favoriteShelf) ? json.profile.favoriteShelf : [];
+      const shelfItems = shelfIds
+        .map((id) => {
+          const card = byId.get(id);
+          if (!card) return null;
+          return { card, count: Number(cardMap[id]?.count) || 0, level: Number(cardMap[id]?.level) || 0 };
+        })
+        .filter((x): x is { card: YchaCardDef; count: number; level: number } => x !== null);
+      setInspectShelf(shelfItems);
     } catch {
       setInspectCards([]);
+      setInspectShelf([]);
     } finally {
       setInspectLoading(false);
     }
@@ -185,7 +200,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-black text-white">Y챠 명예의 전당</h2>
-              <p className="text-xs text-slate-400">닉네임을 누르면 해당 멤버의 보유 카드를 레어도 순으로 볼 수 있습니다.</p>
+              <p className="text-xs text-slate-400">닉네임을 누르면 해당 멤버의 보유 카드와 최애 선반을 볼 수 있습니다.</p>
             </div>
           </div>
           <button
@@ -198,13 +213,13 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
         </div>
 
         <div className="mt-4 space-y-5">
-          {/* Selected Member Owned Cards Viewer (sorted by rarity) */}
+          {/* Selected Member Owned Cards & Favorite Shelf Viewer */}
           {inspectTarget && (
             <div className="rounded-2xl border border-cyan-400/45 bg-cyan-950/20 p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-black text-white">
-                    🃏 <span className="text-cyan-300">{inspectTarget}</span>님의 보유 카드 ({inspectCards.length}종 · 레어도 순)
+                    🃏 <span className="text-cyan-300">{inspectTarget}</span>님의 컬렉션
                   </h3>
                   <p className="text-[11px] text-slate-400">카드 이름이 짤릴 경우 좌우로 드래그해 확인하세요.</p>
                 </div>
@@ -216,45 +231,122 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
                   닫기
                 </button>
               </div>
+
+              <div className="mb-3 flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setInspectTab('cards')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-black transition ${
+                    inspectTab === 'cards'
+                      ? 'bg-cyan-400 text-slate-950'
+                      : 'border border-white/10 bg-slate-900/80 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  🃏 보유 카드 ({inspectCards.length}종)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInspectTab('shelf')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-black transition ${
+                    inspectTab === 'shelf'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'border border-white/10 bg-slate-900/80 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  ⭐ 최애 선반 ({inspectShelf.length}장)
+                </button>
+              </div>
+
               {inspectLoading ? (
-                <div className="py-6 text-center text-xs font-bold text-cyan-300">보유 카드 불러오는 중...</div>
-              ) : inspectCards.length === 0 ? (
-                <div className="py-5 text-center text-xs text-slate-400">아직 보유한 카드가 없습니다.</div>
+                <div className="py-6 text-center text-xs font-bold text-cyan-300">컬렉션 불러오는 중...</div>
+              ) : inspectTab === 'cards' ? (
+                inspectCards.length === 0 ? (
+                  <div className="py-5 text-center text-xs text-slate-400">아직 보유한 카드가 없습니다.</div>
+                ) : (
+                  <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                    {inspectCards.map(({ card, count, level }) => (
+                      <div
+                        key={card.id}
+                        className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                          card.tier === 'MR'
+                            ? 'border-fuchsia-400/70 bg-fuchsia-950/35'
+                            : count >= xrCount
+                            ? 'border-yellow-400/60 bg-black/70'
+                            : 'border-white/10 bg-slate-950/75'
+                        }`}
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${TIER_PILL[card.tier]}`}>
+                            {card.tier}
+                          </span>
+                          {level > 0 && (
+                            <span className="shrink-0 rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-black">
+                              +{level}
+                            </span>
+                          )}
+                          {count >= xrCount && (
+                            <span className="shrink-0 rounded bg-yellow-400 px-1 py-0.5 text-[9px] font-black text-black">
+                              XR
+                            </span>
+                          )}
+                          <span className="shrink-0 text-base">{card.emoji}</span>
+                          <div className="ycha-swipe-text min-w-0 flex-1 font-bold text-white">
+                            {card.name} <span className="text-[10px] font-normal text-slate-400">({card.subs})</span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-black text-cyan-300">
+                          ×{count}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : inspectShelf.length === 0 ? (
+                <div className="py-5 text-center text-xs text-slate-400">아직 설정한 최애 선반이 없습니다.</div>
               ) : (
-                <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {inspectCards.map(({ card, count, level }) => (
+                <div className="grid max-h-72 grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-3">
+                  {inspectShelf.map(({ card, count, level }, idx) => (
                     <div
-                      key={card.id}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                      key={`${card.id}-${idx}`}
+                      className={`flex flex-col items-center rounded-2xl border p-3 text-center ${
                         card.tier === 'MR'
                           ? 'border-fuchsia-400/70 bg-fuchsia-950/35'
                           : count >= xrCount
-                          ? 'border-yellow-400/60 bg-black/70'
-                          : 'border-white/10 bg-slate-950/75'
+                          ? 'border-yellow-400/70 bg-gradient-to-b from-amber-500/20 to-black/80'
+                          : 'border-amber-400/30 bg-slate-950/85'
                       }`}
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${TIER_PILL[card.tier]}`}>
-                          {card.tier}
-                        </span>
-                        {level > 0 && (
-                          <span className="shrink-0 rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-black">
-                            +{level}
+                      <div className="mb-1.5 flex w-full items-center justify-between gap-1">
+                        <div className="flex items-center gap-1">
+                          <span className={`rounded px-1.5 py-0.5 text-[10px] ${TIER_PILL[card.tier]}`}>
+                            {card.tier}
                           </span>
-                        )}
-                        {count >= xrCount && (
-                          <span className="shrink-0 rounded bg-yellow-400 px-1 py-0.5 text-[9px] font-black text-black">
-                            XR
-                          </span>
-                        )}
-                        <span className="shrink-0 text-base">{card.emoji}</span>
-                        <div className="ycha-swipe-text min-w-0 flex-1 font-bold text-white">
-                          {card.name} <span className="text-[10px] font-normal text-slate-400">({card.subs})</span>
+                          {level > 0 && (
+                            <span className="rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-black">
+                              +{level}
+                            </span>
+                          )}
                         </div>
+                        <span className="text-[10px] font-bold text-slate-400">#{idx + 1}</span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-black text-cyan-300">
-                        ×{count}
-                      </span>
+                      {card.img ? (
+                        <img
+                          src={card.img}
+                          alt={card.name}
+                          className="mb-2 h-16 w-16 rounded-xl border border-white/10 bg-slate-900 object-contain p-1"
+                        />
+                      ) : (
+                        <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-xl border border-white/10 bg-slate-900 text-3xl">
+                          {card.emoji}
+                        </div>
+                      )}
+                      <div className="ycha-swipe-text w-full text-xs font-black text-white">{card.name}</div>
+                      <div className="ycha-swipe-text w-full text-[10px] text-slate-400">{card.subs}</div>
+                      {count >= xrCount && (
+                        <span className="mt-1 rounded bg-yellow-400 px-1.5 py-0.5 text-[9px] font-black text-black">
+                          XR 각성
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
