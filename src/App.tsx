@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   Coins,
   Crown,
   Flame,
+  Hammer,
   HelpCircle,
   Lock,
   PackageOpen,
@@ -18,12 +19,13 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
+  Swords,
   Trophy,
   Unlock,
   User,
   X,
 } from 'lucide-react';
-import type { YchaDrawnCard, YchaPackKey, YchaStateResponse, YchaTierKey } from '@/types';
+import type { YchaCardDef, YchaDrawnCard, YchaPackKey, YchaStateResponse, YchaTierKey } from '@/types';
 import { HoloCard } from '@/components/HoloCard';
 import { ShelfPoster } from '@/components/ShelfPoster';
 import { ChallengeMode } from '@/components/ChallengeMode';
@@ -31,8 +33,10 @@ import { GuideModal } from '@/components/GuideModal';
 import { AdminModal } from '@/components/AdminModal';
 import { HallOfFameModal, NoticesModal } from '@/components/NoticeHallModals';
 import { PackOpenStage } from '@/components/PackOpenStage';
+import { UnityStageCanvas, type UnityStageController } from '@/components/UnityStageCanvas';
+import { calcCardPower, ForgeFusionLab } from '@/components/ForgeFusionLab';
 
-type TabKey = 'open' | 'dex' | 'shop' | 'shelf' | 'challenge';
+type TabKey = 'open' | 'forge' | 'dex' | 'shop' | 'shelf' | 'challenge';
 
 const CLIENT_ID = (() => {
   if (typeof window === 'undefined') return '';
@@ -76,6 +80,7 @@ export default function App() {
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showPackStage, setShowPackStage] = useState(false);
+  const unityCtrlRef = useRef<UnityStageController | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return sessionStorage.getItem('aial_is_admin') === 'true' || localStorage.getItem('aial_is_admin') === 'true';
@@ -193,9 +198,20 @@ export default function App() {
           : '';
       setLastBanner(`${bannerTitle} · +${json.gainedPts || 0} pt${setMsg}`);
       if (payload.mode === 'sol_pack') {
-        setShowPackStage(true);
+        const packForStage = data?.catalog.packs.find((p) => p.key === selectedPack) || data?.catalog.packs[0];
+        if (unityCtrlRef.current?.ready && packForStage) {
+          unityCtrlRef.current.openPack(packForStage, drawn, `${bannerTitle} · +${json.gainedPts || 0} pt${setMsg}`, xrCount);
+        } else {
+          setShowPackStage(true);
+        }
       } else {
         fireCelebration(drawn);
+        if (drawn[0]?.card && unityCtrlRef.current?.ready) {
+          const d0 = drawn[0];
+          const steps = data?.catalog.enhanceSteps || [];
+          const pwr = calcCardPower(d0.card, 0, d0.newCount, xrCount, steps);
+          unityCtrlRef.current.showcase(d0.card, 0, d0.newCount, pwr, xrCount);
+        }
       }
       await fetchState(member);
     } catch {
@@ -225,8 +241,23 @@ export default function App() {
   const profile = data?.profile;
   const cards = data?.catalog.cards || [];
   const tiers = data?.catalog.tiers;
-  const tierOrder = data?.catalog.tierOrder || ['LR', 'UR', 'SSR', 'SR', 'R', 'N'];
+  const tierOrder = data?.catalog.tierOrder || ['MR', 'LR', 'UR', 'SSR', 'SR', 'R', 'N'];
   const xrCount = data?.catalog.xrCount || 10;
+  const maxEnhance = data?.catalog.maxEnhance || 10;
+  const enhanceSteps = data?.catalog.enhanceSteps || [];
+  const tierSynthRules = data?.catalog.tierSynthRules || [];
+  const mythicRecipes = data?.catalog.mythicRecipes || [];
+
+  const showcaseCard = useCallback(
+    (card: YchaCardDef) => {
+      const entry = profile?.cards[card.id];
+      const lv = entry?.level || 0;
+      const cnt = entry?.count || 0;
+      const pwr = calcCardPower(card, lv, Math.max(1, cnt), xrCount, enhanceSteps);
+      unityCtrlRef.current?.showcase(card, lv, Math.max(1, cnt), pwr, xrCount);
+    },
+    [profile, xrCount, enhanceSteps]
+  );
 
   const ownedKinds = useMemo(() => {
     if (!profile) return 0;
@@ -257,6 +288,7 @@ export default function App() {
   const filteredShopCards = useMemo(() => {
     const q = shopQ.trim().toLowerCase();
     return cards.filter((c) => {
+      if (c.fusionOnly) return false;
       if (shopTier !== 'ALL' && c.tier !== shopTier) return false;
       if (q && !c.name.toLowerCase().includes(q) && !c.handle.toLowerCase().includes(q)) return false;
       return true;
@@ -408,6 +440,7 @@ export default function App() {
         <div className="mx-auto flex max-w-6xl gap-1.5 overflow-x-auto px-4 pb-2.5">
           {[
             { id: 'open', label: '카드 팩 뽑기', icon: PackageOpen },
+            { id: 'forge', label: '강화 · 합성 (10강/MR)', icon: Hammer },
             { id: 'dex', label: '도감 · 세트 · 랭킹', icon: BookOpen },
             { id: 'shop', label: '포인트 상점', icon: Store },
             { id: 'shelf', label: '최애 선반 (PNG)', icon: Crown },
@@ -440,7 +473,14 @@ export default function App() {
         </div>
       )}
 
-      <main className="mx-auto mt-6 max-w-6xl space-y-6 px-4">
+      <main className="mx-auto mt-5 max-w-6xl space-y-6 px-4">
+        {/* Persistent Unity 6 3D Hologram / Pack / Forge Stage */}
+        <UnityStageCanvas
+          onControllerReady={(c) => {
+            unityCtrlRef.current = c;
+          }}
+        />
+
         {claimErr && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-200">
             <span>⚠️ {claimErr} (다른 브라우저/기기에서 먼저 접속 해제하거나 아래 버튼으로 재클레임하세요)</span>
@@ -475,15 +515,17 @@ export default function App() {
                 </div>
 
                 {/* Tier drop rates strip */}
-                <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-7">
                   {tierOrder.map((t) => {
                     const td = tiers[t];
                     return (
-                      <div key={t} className="rounded-xl border border-white/10 bg-black/35 px-2.5 py-2 text-center">
+                      <div key={t} className="rounded-xl border border-white/10 bg-black/35 px-2 py-2 text-center">
                         <div className="text-xs font-black text-white">{td.label}</div>
-                        <div className="text-[11px] font-bold text-cyan-300">{td.rate}%</div>
+                        <div className="text-[11px] font-bold text-cyan-300">
+                          {td.rate > 0 ? `${td.rate}%` : '합성전용'}
+                        </div>
                         <div className="text-[10px] text-slate-400">
-                          +{td.newPts}/{td.dupPts}pt
+                          {td.rate > 0 ? `+${td.newPts}/${td.dupPts}pt` : `⚔️ ${td.basePower.toLocaleString()}`}
                         </div>
                       </div>
                     );
@@ -686,18 +728,25 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-                  {lastDrawn.map((d, idx) => (
-                    <HoloCard
-                      key={`${d.card.id}_${idx}`}
-                      card={d.card}
-                      count={d.newCount}
-                      xrCount={xrCount}
-                      isNew={d.isNew}
-                      justXr={d.justXr}
-                      gainedPts={d.gainedPts}
-                      animDelayMs={Math.min(idx * 45, 700)}
-                    />
-                  ))}
+                  {lastDrawn.map((d, idx) => {
+                    const lv = profile.cards[d.card.id]?.level || 0;
+                    const pwr = calcCardPower(d.card, lv, d.newCount, xrCount, enhanceSteps);
+                    return (
+                      <HoloCard
+                        key={`${d.card.id}_${idx}`}
+                        card={d.card}
+                        count={d.newCount}
+                        level={lv}
+                        power={pwr}
+                        xrCount={xrCount}
+                        isNew={d.isNew}
+                        justXr={d.justXr}
+                        gainedPts={d.gainedPts}
+                        animDelayMs={Math.min(idx * 45, 700)}
+                        onClick={() => showcaseCard(d.card)}
+                      />
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -721,6 +770,26 @@ export default function App() {
               </div>
             </div>
           </div>
+        )}
+
+        {/* TAB: FORGE & FUSION */}
+        {tab === 'forge' && (
+          <ForgeFusionLab
+            member={member}
+            cid={CLIENT_ID}
+            cards={cards}
+            profile={profile}
+            tierOrder={tierOrder}
+            xrCount={xrCount}
+            maxEnhance={maxEnhance}
+            enhanceSteps={enhanceSteps}
+            tierSynthRules={tierSynthRules}
+            mythicRecipes={mythicRecipes}
+            unityCtrl={unityCtrlRef.current}
+            onRefreshState={() => fetchState(member)}
+            onToast={showToast}
+            ensureClaim={ensureClaim}
+          />
         )}
 
         {/* TAB 2: DEX / SETS / ACHIEVEMENTS / RANKING */}
@@ -794,8 +863,22 @@ export default function App() {
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                   {filteredDexCards.map((c) => {
-                    const cnt = profile.cards[c.id]?.count || 0;
-                    return <HoloCard key={c.id} card={c} count={cnt} xrCount={xrCount} locked={cnt === 0} />;
+                    const entry = profile.cards[c.id];
+                    const cnt = entry?.count || 0;
+                    const lv = entry?.level || 0;
+                    const pwr = calcCardPower(c, lv, cnt, xrCount, enhanceSteps);
+                    return (
+                      <HoloCard
+                        key={c.id}
+                        card={c}
+                        count={cnt}
+                        level={lv}
+                        power={cnt > 0 ? pwr : undefined}
+                        xrCount={xrCount}
+                        locked={cnt === 0}
+                        onClick={cnt > 0 ? () => showcaseCard(c) : undefined}
+                      />
+                    );
                   })}
                 </div>
               </div>
@@ -935,8 +1018,9 @@ export default function App() {
                       <th className="px-4 py-3">순위</th>
                       <th className="px-4 py-3">멤버</th>
                       <th className="px-4 py-3">칭호</th>
+                      <th className="px-4 py-3">덱 전투력</th>
                       <th className="px-4 py-3">도감 수집률</th>
-                      <th className="px-4 py-3">XR 각성</th>
+                      <th className="px-4 py-3">XR/MR</th>
                       <th className="px-4 py-3">개봉 팩</th>
                       <th className="px-4 py-3">도전 스코어</th>
                     </tr>
@@ -949,10 +1033,15 @@ export default function App() {
                         <td className="px-4 py-3 text-slate-300">
                           {r.equippedTitleId ? titleLabelMap.get(r.equippedTitleId) || '-' : '-'}
                         </td>
+                        <td className="px-4 py-3 font-black text-amber-300">
+                          ⚔️ {(r.deckPower || 0).toLocaleString()}
+                        </td>
                         <td className="px-4 py-3 font-bold text-cyan-300">
                           {r.kinds} / {r.total} ({r.pct}%)
                         </td>
-                        <td className="px-4 py-3 font-bold text-yellow-300">{r.xrCount}</td>
+                        <td className="px-4 py-3 font-bold text-yellow-300">
+                          {r.xrCount} / {r.mrCount || 0}
+                        </td>
                         <td className="px-4 py-3 text-slate-300">{r.packs}팩</td>
                         <td className="px-4 py-3 font-bold text-fuchsia-300">{r.challengeBest.toLocaleString()}</td>
                       </tr>
@@ -1048,11 +1137,13 @@ export default function App() {
                     className="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs font-bold text-white"
                   >
                     <option value="ALL">전체 등급</option>
-                    {tierOrder.map((t) => (
-                      <option key={t} value={t}>
-                        {t} ({tiers[t].pickCost}pt)
-                      </option>
-                    ))}
+                    {tierOrder
+                      .filter((t) => tiers[t].pickCost > 0)
+                      .map((t) => (
+                        <option key={t} value={t}>
+                          {t} ({tiers[t].pickCost}pt)
+                        </option>
+                      ))}
                   </select>
                 </div>
               </div>

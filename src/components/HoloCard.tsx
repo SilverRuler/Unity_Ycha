@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import type { YchaCardDef, YchaTierKey } from '@/types';
 
 const TIER_BADGE: Record<YchaTierKey, string> = {
+  MR: 'bg-gradient-to-r from-amber-300 via-fuchsia-400 to-cyan-300 text-slate-950 font-black shadow-[0_0_16px_rgba(251,191,36,0.9)]',
   LR: 'bg-gradient-to-r from-pink-500 via-amber-300 to-cyan-400 text-slate-950 font-black shadow-[0_0_12px_rgba(244,114,182,0.8)]',
   UR: 'bg-gradient-to-r from-rose-500 to-amber-300 text-slate-950 font-black',
   SSR: 'bg-gradient-to-r from-amber-400 to-yellow-200 text-slate-950 font-black',
@@ -13,6 +14,8 @@ const TIER_BADGE: Record<YchaTierKey, string> = {
 interface HoloCardProps {
   card: YchaCardDef;
   count?: number;
+  level?: number;
+  power?: number;
   xrCount?: number;
   isNew?: boolean;
   justXr?: boolean;
@@ -27,6 +30,8 @@ interface HoloCardProps {
 export const HoloCard: React.FC<HoloCardProps> = ({
   card,
   count = 0,
+  level = 0,
+  power,
   xrCount = 10,
   isNew,
   justXr,
@@ -93,10 +98,23 @@ export const HoloCard: React.FC<HoloCardProps> = ({
 
         {/* Top Bar: Tier + Badges */}
         <div className="relative z-10 flex items-center justify-between gap-1">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <span className={`rounded-md px-1.5 py-0.5 text-[10px] tracking-wider ${TIER_BADGE[card.tier]}`}>
               {card.tier}
             </span>
+            {level > 0 && !locked && (
+              <span
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                  level >= 10
+                    ? 'bg-gradient-to-r from-yellow-300 to-amber-500 text-black shadow-[0_0_10px_rgba(250,204,21,0.85)]'
+                    : level >= 7
+                    ? 'bg-amber-400/90 text-slate-950'
+                    : 'bg-cyan-400/85 text-slate-950'
+                }`}
+              >
+                +{level}강
+              </span>
+            )}
             {isXr && (
               <span className="rounded-md bg-gradient-to-r from-yellow-400 to-amber-200 px-1.5 py-0.5 text-[10px] font-black text-black shadow">
                 XR
@@ -154,7 +172,9 @@ export const HoloCard: React.FC<HoloCardProps> = ({
           <div className="ycha-swipe-text text-sm font-extrabold text-white">
             {locked ? '??? (미보유)' : card.name}
           </div>
-          <div className="ycha-swipe-text text-[11px] text-slate-300/80">{card.handle}</div>
+          <div className="ycha-swipe-text text-[11px] text-slate-300/80">
+            {power !== undefined && !locked ? `⚔️ ${power.toLocaleString()} · ${card.handle}` : card.handle}
+          </div>
           {!compact && !locked && (
             <p className="ycha-swipe-text mt-1 text-[11px] leading-snug text-slate-300/90">
               “{card.quote}”
@@ -168,7 +188,9 @@ export const HoloCard: React.FC<HoloCardProps> = ({
             {gainedPts !== undefined ? (
               <span className="font-bold text-cyan-300">+{gainedPts} pt</span>
             ) : (
-              <span className="text-slate-400">{isXr ? 'XR 블랙골드 완전체' : `XR ${Math.min(count, xrCount)}/${xrCount}`}</span>
+              <span className="text-slate-400">
+                {isXr ? 'XR 블랙골드 완전체' : `XR ${Math.min(count, xrCount)}/${xrCount}`}
+              </span>
             )}
             <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-800">
               <div

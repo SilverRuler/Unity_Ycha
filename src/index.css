@@ -53,6 +53,26 @@
   transition: opacity 0.2s ease;
 }
 
+.ycha-tier-MR {
+  border-color: rgba(251, 191, 36, 0.9);
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(168, 85, 247, 0.38), rgba(10, 8, 28, 0.96) 65%);
+  box-shadow:
+    0 0 34px rgba(251, 191, 36, 0.52),
+    0 0 54px rgba(168, 85, 247, 0.42),
+    inset 0 0 22px rgba(251, 191, 36, 0.25);
+}
+
+.ycha-tier-MR .ycha-holo-foil {
+  background: conic-gradient(
+    from calc(var(--rx, 0deg) * 2 + 60deg) at var(--mx, 50%) var(--my, 50%),
+    rgba(251, 191, 36, 0.45),
+    rgba(168, 85, 247, 0.42),
+    rgba(56, 189, 248, 0.42),
+    rgba(244, 63, 94, 0.4),
+    rgba(251, 191, 36, 0.45)
+  );
+}
+
 .ycha-tier-LR {
   border-color: rgba(255, 255, 255, 0.72);
   background: linear-gradient(145deg, #1b1138 0%, #0f172a 48%, #2b0f2c 100%);

@@ -1,4 +1,4 @@
-export type YchaTierKey = 'LR' | 'UR' | 'SSR' | 'SR' | 'R' | 'N';
+export type YchaTierKey = 'MR' | 'LR' | 'UR' | 'SSR' | 'SR' | 'R' | 'N';
 export type YchaPackKey = 'all' | 'aial' | 'vtuber' | 'game' | 'variety' | 'foodtech';
 
 export interface YchaTierDef {
@@ -9,6 +9,7 @@ export interface YchaTierDef {
   newPts: number;
   dupPts: number;
   pickCost: number;
+  basePower: number;
   visualDesc: string;
 }
 
@@ -31,8 +32,36 @@ export interface YchaCardDef {
   quote: string;
   emoji: string;
   color: string;
+  basePower: number;
+  fusionOnly?: boolean;
   img?: string;
   setId?: string;
+}
+
+export interface YchaEnhanceStepDef {
+  fromLevel: number;
+  toLevel: number;
+  successRate: number;
+  ptsCost: number;
+  powerMult: number;
+}
+
+export interface YchaTierSynthRule {
+  fromTier: Exclude<YchaTierKey, 'MR' | 'LR'>;
+  toTier: Exclude<YchaTierKey, 'MR' | 'N'>;
+  materialCount: number;
+  ptsCost: number;
+}
+
+export interface YchaMythicRecipeDef {
+  id: string;
+  resultCardId: string;
+  name: string;
+  desc: string;
+  coreCardId: string;
+  coreMinLevel: number;
+  materialCardIds: string[];
+  ptsCost: number;
 }
 
 export interface YchaSetStatus {
@@ -66,6 +95,8 @@ export interface YchaSolBundle {
 
 export interface YchaCardEntry {
   count: number;
+  level?: number;
+  failBonus?: number;
   firstAt?: number;
   lastAt?: number;
 }
@@ -82,6 +113,8 @@ export interface YchaProfile {
   totalSolSpent: number;
   challengeBestScore: number;
   challengeTotalRuns: number;
+  deckPower?: number;
+  maxEnhance?: number;
 }
 
 export interface YchaRankingRow {
@@ -90,8 +123,11 @@ export interface YchaRankingRow {
   total: number;
   pct: number;
   xrCount: number;
+  mrCount?: number;
   lrCount?: number;
   urCount?: number;
+  deckPower?: number;
+  maxEnhance?: number;
   solSpent?: number;
   packs: number;
   challengeBest: number;
@@ -140,11 +176,16 @@ export interface YchaStateResponse {
   catalog: {
     tiers: Record<YchaTierKey, YchaTierDef>;
     tierOrder: YchaTierKey[];
+    packTierOrder?: YchaTierKey[];
     packs: YchaPackDef[];
     cards: YchaCardDef[];
     sets: Array<{ id: string; name: string; desc: string; rewardPts: number; titleReward: string; cardIds: string[] }>;
     achievements: YchaAchDef[];
     xrCount: number;
+    maxEnhance?: number;
+    enhanceSteps?: YchaEnhanceStepDef[];
+    tierSynthRules?: YchaTierSynthRule[];
+    mythicRecipes?: YchaMythicRecipeDef[];
   };
 }
 

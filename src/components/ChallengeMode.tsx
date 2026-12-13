@@ -13,6 +13,7 @@ interface ChallengeModeProps {
 }
 
 const SCORE_TABLE: Record<YchaTierKey, number> = {
+  MR: 4000,
   LR: 1000,
   UR: 380,
   SSR: 140,
@@ -22,21 +23,23 @@ const SCORE_TABLE: Record<YchaTierKey, number> = {
 };
 
 function clientRollCard(cards: YchaCardDef[], tiers: Record<YchaTierKey, YchaTierDef>, tierOrder: YchaTierKey[], minTier?: YchaTierKey): YchaCardDef {
-  const minIdx = minTier ? tierOrder.indexOf(minTier) : tierOrder.length - 1;
+  const packOrder = tierOrder.filter((t) => tiers[t].rate > 0);
+  const packCards = cards.filter((c) => !c.fusionOnly);
+  const minIdx = minTier ? packOrder.indexOf(minTier) : packOrder.length - 1;
   const r = Math.random() * 100;
   let acc = 0;
   let chosen: YchaTierKey = 'N';
-  for (const t of tierOrder) {
+  for (const t of packOrder) {
     acc += tiers[t].rate;
     if (r < acc) {
       chosen = t;
       break;
     }
   }
-  if (tierOrder.indexOf(chosen) > minIdx && minTier) chosen = minTier;
-  const pool = cards.filter((c) => c.tier === chosen);
+  if (packOrder.indexOf(chosen) > minIdx && minTier) chosen = minTier;
+  const pool = packCards.filter((c) => c.tier === chosen);
   if (pool.length > 0) return pool[Math.floor(Math.random() * pool.length)];
-  return cards[Math.floor(Math.random() * cards.length)];
+  return packCards[Math.floor(Math.random() * packCards.length)];
 }
 
 export const ChallengeMode: React.FC<ChallengeModeProps> = ({
@@ -53,7 +56,7 @@ export const ChallengeMode: React.FC<ChallengeModeProps> = ({
   const [round, setRound] = useState(0);
   const [score, setScore] = useState(0);
   const [roundCards, setRoundCards] = useState<YchaCardDef[]>([]);
-  const [counts, setCounts] = useState<Record<YchaTierKey, number>>({ LR: 0, UR: 0, SSR: 0, SR: 0, R: 0, N: 0 });
+  const [counts, setCounts] = useState<Record<YchaTierKey, number>>({ MR: 0, LR: 0, UR: 0, SSR: 0, SR: 0, R: 0, N: 0 });
   const [saving, setSaving] = useState(false);
 
   // Mode B: 최애(LR/UR) 저격 내구
@@ -95,7 +98,7 @@ export const ChallengeMode: React.FC<ChallengeModeProps> = ({
     setRound(0);
     setScore(0);
     setRoundCards([]);
-    setCounts({ LR: 0, UR: 0, SSR: 0, SR: 0, R: 0, N: 0 });
+    setCounts({ MR: 0, LR: 0, UR: 0, SSR: 0, SR: 0, R: 0, N: 0 });
   };
 
   const runSnipeBatch = (packsCount: number) => {

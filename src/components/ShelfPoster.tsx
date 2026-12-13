@@ -215,6 +215,7 @@ export const ShelfPoster: React.FC<ShelfPosterProps> = ({
                 <HoloCard
                   card={c}
                   count={profile.cards[c.id]?.count || 0}
+                  level={profile.cards[c.id]?.level || 0}
                   xrCount={xrCount}
                 />
                 <button
@@ -243,6 +244,7 @@ export const ShelfPoster: React.FC<ShelfPosterProps> = ({
                 key={c.id}
                 card={c}
                 count={profile.cards[c.id]?.count || 0}
+                level={profile.cards[c.id]?.level || 0}
                 xrCount={xrCount}
                 compact
                 selected={selected}

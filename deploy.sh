@@ -2,6 +2,32 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+UNITY_OUT=/mnt/g/gacha/Builds/YchaWebGL
+
+if [ "${SKIP_UNITY:-0}" != "1" ]; then
+  if [ -d "$UNITY_OUT/Build" ]; then
+    rm -rf public/unity && mkdir -p public/unity/Build
+    cp "$UNITY_OUT"/Build/* public/unity/Build/
+    python3 - <<PY
+import glob, json, os, time
+def one(pat):
+    m = sorted(glob.glob(pat))
+    return os.path.basename(m[0]) if m else None
+d = "public/unity/Build"
+json.dump({
+    "loader": one(f"{d}/*.loader.js"),
+    "framework": one(f"{d}/*.framework.js*"),
+    "data": one(f"{d}/*.data*"),
+    "code": one(f"{d}/*.wasm*"),
+    "version": time.strftime("%Y%m%d%H%M%S"),
+}, open("public/unity/build.json", "w"))
+PY
+    cat public/unity/build.json; echo
+  else
+    echo "Unity build not found at $UNITY_OUT (continuing with existing public/unity if any)"
+  fi
+fi
+
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   npm run build
 fi

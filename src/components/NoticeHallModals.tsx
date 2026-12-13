@@ -111,6 +111,7 @@ interface HallOfFameModalProps {
 }
 
 const TIER_PILL: Record<YchaTierKey, string> = {
+  MR: 'bg-gradient-to-r from-amber-300 via-fuchsia-400 to-cyan-300 text-slate-950 font-black',
   LR: 'bg-gradient-to-r from-pink-500 via-amber-300 to-cyan-400 text-slate-950 font-black',
   UR: 'bg-gradient-to-r from-rose-500 to-amber-300 text-slate-950 font-black',
   SSR: 'bg-gradient-to-r from-amber-400 to-yellow-200 text-slate-950 font-black',
@@ -131,7 +132,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
   xrCount,
 }) => {
   const [inspectTarget, setInspectTarget] = useState<string | null>(null);
-  const [inspectCards, setInspectCards] = useState<Array<{ card: YchaCardDef; count: number }>>([]);
+  const [inspectCards, setInspectCards] = useState<Array<{ card: YchaCardDef; count: number; level: number }>>([]);
   const [inspectLoading, setInspectLoading] = useState(false);
 
   if (!open) return null;
@@ -144,14 +145,15 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
         cache: 'no-store',
       });
       const json = await res.json();
-      const cardMap: Record<string, { count?: number }> = json?.profile?.cards || {};
+      const cardMap: Record<string, { count?: number; level?: number }> = json?.profile?.cards || {};
       const owned = cards
-        .map((c) => ({ card: c, count: Number(cardMap[c.id]?.count) || 0 }))
+        .map((c) => ({ card: c, count: Number(cardMap[c.id]?.count) || 0, level: Number(cardMap[c.id]?.level) || 0 }))
         .filter((x) => x.count > 0)
         .sort((a, b) => {
           const ta = tierOrder.indexOf(a.card.tier);
           const tb = tierOrder.indexOf(b.card.tier);
           if (ta !== tb) return ta - tb;
+          if (b.level !== a.level) return b.level - a.level;
           if (b.count !== a.count) return b.count - a.count;
           return a.card.name.localeCompare(b.card.name, 'ko');
         });
@@ -220,19 +222,26 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
                 <div className="py-5 text-center text-xs text-slate-400">아직 보유한 카드가 없습니다.</div>
               ) : (
                 <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {inspectCards.map(({ card, count }) => (
+                  {inspectCards.map(({ card, count, level }) => (
                     <div
                       key={card.id}
                       className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                        count >= xrCount
+                        card.tier === 'MR'
+                          ? 'border-fuchsia-400/70 bg-fuchsia-950/35'
+                          : count >= xrCount
                           ? 'border-yellow-400/60 bg-black/70'
                           : 'border-white/10 bg-slate-950/75'
                       }`}
                     >
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${TIER_PILL[card.tier]}`}>
                           {card.tier}
                         </span>
+                        {level > 0 && (
+                          <span className="shrink-0 rounded bg-amber-400 px-1 py-0.5 text-[9px] font-black text-black">
+                            +{level}
+                          </span>
+                        )}
                         {count >= xrCount && (
                           <span className="shrink-0 rounded bg-yellow-400 px-1 py-0.5 text-[9px] font-black text-black">
                             XR

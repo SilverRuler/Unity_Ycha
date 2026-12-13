@@ -131,30 +131,28 @@ export const GuideModal: React.FC<GuideModalProps> = ({
           </section>
 
           <section className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-yellow-400/30 bg-yellow-500/5 p-4">
-              <h3 className="text-sm font-black text-yellow-300">4. 자동 XR 한계돌파</h3>
+              <div className="rounded-2xl border border-yellow-400/30 bg-yellow-500/5 p-4">
+              <h3 className="text-sm font-black text-yellow-300">4. 카드 강화 (+10강) &amp; XR 각성</h3>
               <p className="mt-1.5 text-slate-300">
-                같은 카드를 누적 <strong className="text-white">{xrCount}장</strong> 획득하면 별도 합성 없이 자동으로
-                최고 외형인 <strong className="text-yellow-300">XR 블랙골드 3D 홀로 프레임</strong>으로 각성합니다!
+                대장간에서 Y포인트로 카드를 최대 <strong className="text-white">+10강</strong>까지 강화할 수 있습니다(실패해도 파괴/하락 없음 + 확률 +10% 누적). 동일 카드 <strong className="text-white">{xrCount}장</strong> 누적 시 <strong className="text-yellow-300">XR 블랙골드</strong>(전투력 ×1.5)로 각성합니다!
               </p>
             </div>
             <div className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">
-              <h3 className="text-sm font-black text-amber-300">5. 포인트 상점 &amp; 천장</h3>
+              <h3 className="text-sm font-black text-amber-300">5. 승급 합성 &amp; 초월 최강 [MR] 합체</h3>
               <p className="mt-1.5 text-slate-300">
-                중복·신규 카드로 모은 Y포인트로 <strong className="text-white">미보유 확정 뽑기({guaranteeNewCost}pt)</strong>나{' '}
-                <strong className="text-white">최애 지명 교환</strong>을 이용해 도감을 완성할 수 있습니다.
+                남는 <strong className="text-white">N→UR 카드 3~4장</strong>을 상위 등급으로 합성하거나, 지정 영웅과 +3강 핵심 카드를 제단에 바쳐 팩에서는 나오지 않는 최강의 카드 <strong className="text-amber-200">[MR] 5종</strong>을 탄생시킬 수 있습니다!
               </p>
             </div>
             <div className="rounded-2xl border border-emerald-400/30 bg-emerald-500/5 p-4">
-              <h3 className="text-sm font-black text-emerald-300">6. 세트 도감 · 업적 · 칭호</h3>
+              <h3 className="text-sm font-black text-emerald-300">6. Unity 3D 무대 &amp; 세트·칭호</h3>
               <p className="mt-1.5 text-slate-300">
-                12종의 크루·AIAL 세트 카드를 모두 모으면 보너스 포인트와 전용 칭호가 즉시 지급됩니다. 업적 탭에서 칭호를 장착하면 랭킹과 헤더에 표시됩니다.
+                상단 Unity 6 3D 무대에서 홀로그램 카드 회전, 3D 팩 뜯기, 번개 강화, 합체 폭발 연출을 감상하고 12종 세트·칭호를 수집하세요!
               </p>
             </div>
             <div className="rounded-2xl border border-fuchsia-400/30 bg-fuchsia-500/5 p-4">
-              <h3 className="text-sm font-black text-fuchsia-300">7. 최애 선반 &amp; 도전 모드</h3>
+              <h3 className="text-sm font-black text-fuchsia-300">7. 포인트 상점 · 선반 · 도전 모드</h3>
               <p className="mt-1.5 text-slate-300">
-                보유 카드 6~9장을 선반에 꾸며 <strong className="text-white">PNG 포스터</strong>로 저장하거나, 도전 모드(10연×10R 스코어 어택 / 최애 저격)를 SOL 소모 없이 즐겨보세요!
+                미보유 확정({guaranteeNewCost}pt) · 지명 교환 · PNG 최애 선반 저장 · 무료 10연×10R 스코어 어택까지 모두 즐길 수 있습니다!
               </p>
             </div>
           </section>
