@@ -279,117 +279,120 @@ export default function App() {
     <div className="min-h-screen pb-16">
       {/* Top Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070912]/88 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3">
+          <div className="flex w-full lg:w-auto flex-nowrap items-center gap-1.5 sm:gap-2.5 overflow-x-auto no-scrollbar">
             <a
               href="https://win.silverruler.cloud"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
+              className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-lg sm:rounded-xl border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] sm:px-3 sm:py-1.5 sm:text-xs font-bold text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               <span>식사배틀로 복귀</span>
             </a>
 
-            <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-fuchsia-500 text-lg font-black text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.4)]">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="flex h-7 w-7 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-fuchsia-500 text-sm sm:text-lg font-black text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.4)]">
                 Y
               </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <h1 className="text-base sm:text-lg font-black tracking-tight text-white">Y챠</h1>
-                  <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-black text-cyan-300 border border-cyan-400/30">
-                    SOL CARD GACHA
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowAdmin(true)}
-                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-black transition cursor-pointer ${
-                      isAdmin
-                        ? 'border-amber-400/60 bg-amber-400/20 text-amber-200 hover:bg-amber-400/30'
-                        : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
-                    }`}
-                    title="Y챠 관리자 로그인 및 콘솔"
-                  >
-                    {isAdmin ? <ShieldCheck className="h-3 w-3 text-amber-300" /> : <Lock className="h-2.5 w-2.5" />}
-                    <span>관리자</span>
-                  </button>
-                </div>
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap">
+                <h1 className="whitespace-nowrap text-sm sm:text-lg font-black tracking-tight text-white">Y챠</h1>
+                <span className="whitespace-nowrap rounded bg-cyan-500/15 px-1 sm:px-1.5 py-0.5 text-[8.5px] sm:text-[10px] font-black text-cyan-300 border border-cyan-400/30">
+                  SOL CARD GACHA
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAdmin(true)}
+                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-0.5 sm:gap-1 rounded border px-1.5 py-0.5 text-[9.5px] sm:text-[10px] font-black transition cursor-pointer ${
+                    isAdmin
+                      ? 'border-amber-400/60 bg-amber-400/20 text-amber-200 hover:bg-amber-400/30'
+                      : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                  }`}
+                  title="Y챠 관리자 로그인 및 콘솔"
+                >
+                  {isAdmin ? <ShieldCheck className="h-2.5 w-2.5 sm:h-3 sm:w-3 text-amber-300" /> : <Lock className="h-2.5 w-2.5" />}
+                  <span>관리자</span>
+                </button>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Hall of Fame button (left of 공지사항) */}
-            <button
-              type="button"
-              onClick={() => setShowHallOfFame(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-slate-900 px-2.5 sm:px-3 py-2 text-xs font-black text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/10 transition cursor-pointer"
-            >
-              <Trophy className="h-3.5 w-3.5 text-amber-400" />
-              <span>명예의 전당</span>
-            </button>
+          <div className="flex w-full lg:w-auto flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Hall of Fame button (left of 공지사항) */}
+              <button
+                type="button"
+                onClick={() => setShowHallOfFame(true)}
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-amber-500/35 bg-slate-900 px-2.5 py-1.5 text-[11px] sm:text-xs font-black text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/10 transition cursor-pointer"
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                <span>명예의 전당</span>
+              </button>
 
-            {/* Notices button (left of 사용방법) */}
-            <button
-              type="button"
-              onClick={() => setShowNotices(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-slate-900 px-2.5 sm:px-3 py-2 text-xs font-black text-sky-200 hover:border-sky-400/70 hover:bg-sky-500/10 transition cursor-pointer"
-            >
-              <Bell className="h-3.5 w-3.5 text-sky-400" />
-              <span>공지사항</span>
-              {(data.notices?.length || 0) > 0 && (
-                <span className="rounded-full bg-sky-500/25 px-1.5 py-0.2 text-[10px] font-bold text-sky-200">
-                  {data.notices?.length}
-                </span>
-              )}
-            </button>
+              {/* Notices button (left of 사용방법) */}
+              <button
+                type="button"
+                onClick={() => setShowNotices(true)}
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-sky-500/35 bg-slate-900 px-2.5 py-1.5 text-[11px] sm:text-xs font-black text-sky-200 hover:border-sky-400/70 hover:bg-sky-500/10 transition cursor-pointer"
+              >
+                <Bell className="h-3.5 w-3.5 text-sky-400" />
+                <span>공지사항</span>
+                {(data.notices?.length || 0) > 0 && (
+                  <span className="rounded-full bg-sky-500/25 px-1.5 py-0.2 text-[10px] font-bold text-sky-200">
+                    {data.notices?.length}
+                  </span>
+                )}
+              </button>
 
-            {/* How-to Guide button (left of player selector) */}
-            <button
-              type="button"
-              onClick={() => setShowHowTo(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 sm:px-3 py-2 text-xs font-black text-slate-200 hover:border-cyan-400/60 hover:bg-slate-800 hover:text-white transition cursor-pointer"
-            >
-              <HelpCircle className="h-3.5 w-3.5 text-orange-400" />
-              <span>사용방법</span>
-            </button>
-
-            {/* Member Chip Picker Trigger */}
-            <button
-              type="button"
-              onClick={() => setShowMemberPicker((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-slate-900/90 px-3 py-1.5 hover:border-cyan-400/60 transition cursor-pointer"
-            >
-              <User className="h-3.5 w-3.5 text-cyan-300" />
-              <span className="text-[11px] font-bold text-slate-400">플레이어</span>
-              <span className="text-sm font-black text-white">{member}</span>
-              {equippedTitleLabel && (
-                <span className="hidden rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 sm:inline">
-                  {equippedTitleLabel}
-                </span>
-              )}
-              <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform ${showMemberPicker ? 'rotate-180' : ''}`} />
-            </button>
-
-            {/* Available Gacha SOL */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5">
-              <Coins className="h-4 w-4 text-cyan-300" />
-              <div>
-                <div className="text-[9px] font-bold uppercase text-cyan-300/80">가챠 보유 SOL</div>
-                <div className="text-xs font-black text-white">{data.availableSol.toFixed(5)} SOL</div>
-              </div>
+              {/* How-to Guide button (left of player selector) */}
+              <button
+                type="button"
+                onClick={() => setShowHowTo(true)}
+                className="inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-[11px] sm:text-xs font-black text-slate-200 hover:border-cyan-400/60 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-orange-400" />
+                <span>사용방법</span>
+              </button>
             </div>
 
-            {/* Y Points */}
-            <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3 py-1.5">
-              <Sparkles className="h-4 w-4 text-amber-300" />
-              <div>
-                <div className="text-[9px] font-bold uppercase text-amber-300/80">Y 포인트</div>
-                <div className="text-xs font-black text-amber-200">{profile.points.toLocaleString()} pt</div>
+            {/* Player + SOL + Y Points: Always single horizontal row on mobile */}
+            <div className="grid grid-cols-3 sm:flex sm:flex-nowrap items-stretch sm:items-center gap-1.5 w-full sm:w-auto">
+              {/* Member Chip Picker Trigger */}
+              <button
+                type="button"
+                onClick={() => setShowMemberPicker((v) => !v)}
+                className="inline-flex min-w-0 items-center justify-center sm:justify-start gap-1 sm:gap-1.5 rounded-xl border border-white/15 bg-slate-900/90 px-1.5 py-1 sm:px-2.5 sm:py-1.5 hover:border-cyan-400/60 transition cursor-pointer whitespace-nowrap"
+              >
+                <User className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-cyan-300" />
+                <span className="hidden sm:inline text-[10px] font-bold text-slate-400">플레이어</span>
+                <span className="ycha-swipe-text text-[11px] sm:text-sm font-black text-white">{member}</span>
+                {equippedTitleLabel && (
+                  <span className="hidden rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 md:inline">
+                    {equippedTitleLabel}
+                  </span>
+                )}
+                <ChevronDown className={`h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0 text-slate-400 transition-transform ${showMemberPicker ? 'rotate-180' : ''}`} />
+              </button>
+
+              {/* Available Gacha SOL */}
+              <div className="flex min-w-0 items-center justify-center sm:justify-start gap-1 sm:gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-1.5 py-1 sm:px-2.5 sm:py-1.5 whitespace-nowrap">
+                <Coins className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                <div className="min-w-0">
+                  <div className="text-[8px] sm:text-[9px] font-bold uppercase leading-tight text-cyan-300/80">가챠 보유 SOL</div>
+                  <div className="text-[10px] sm:text-xs font-black leading-tight text-white">{data.availableSol.toFixed(5)} SOL</div>
+                </div>
+              </div>
+
+              {/* Y Points */}
+              <div className="flex min-w-0 items-center justify-center sm:justify-start gap-1 sm:gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-1.5 py-1 sm:px-2.5 sm:py-1.5 whitespace-nowrap">
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                <div className="min-w-0">
+                  <div className="text-[8px] sm:text-[9px] font-bold uppercase leading-tight text-amber-300/80">Y 포인트</div>
+                  <div className="text-[10px] sm:text-xs font-black leading-tight text-amber-200">{profile.points.toLocaleString()} pt</div>
+                </div>
               </div>
             </div>
 
             {/* Dex progress */}
-            <div className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-slate-900/80 px-3 py-1.5 md:flex">
+            <div className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-slate-900/80 px-3 py-1.5 xl:flex">
               <BookOpen className="h-4 w-4 text-fuchsia-300" />
               <div>
                 <div className="text-[9px] font-bold text-slate-400">도감 · XR</div>
@@ -508,9 +511,9 @@ export default function App() {
                       <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-white">
                         {data.dailyCard.tier}
                       </span>
-                      <span className="truncate text-sm font-black text-white">{data.dailyCard.name}</span>
+                      <span className="ycha-swipe-text block text-sm font-black text-white">{data.dailyCard.name}</span>
                     </div>
-                    <div className="truncate text-[11px] text-slate-400">
+                    <div className="ycha-swipe-text text-[11px] text-slate-400">
                       {data.dailyCard.handle} · {data.dailyCard.subs}
                     </div>
                   </div>
@@ -1071,7 +1074,7 @@ export default function App() {
                             <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-white">
                               {c.tier}
                             </span>
-                            <span className="truncate text-xs font-black text-white">{c.name}</span>
+                            <span className="ycha-swipe-text block text-xs font-black text-white">{c.name}</span>
                           </div>
                           <div className="text-[11px] text-slate-400">
                             보유 {cnt}장 · {c.subs}
@@ -1209,6 +1212,9 @@ export default function App() {
         recentLogs={data.recentLogs}
         titleLabelMap={titleLabelMap}
         currentMember={member}
+        cards={cards}
+        tierOrder={tierOrder}
+        xrCount={xrCount}
       />
 
       {/* Admin Login / Console Modal */}

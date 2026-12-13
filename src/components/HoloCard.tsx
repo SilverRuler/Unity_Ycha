@@ -146,12 +146,17 @@ export const HoloCard: React.FC<HoloCardProps> = ({
           </span>
         </div>
 
-        {/* Name & Handle */}
-        <div className="relative z-10 mt-2">
-          <div className="truncate text-sm font-extrabold text-white">{locked ? '??? (미보유)' : card.name}</div>
-          <div className="truncate text-[11px] text-slate-300/80">{card.handle}</div>
+        {/* Name & Handle (horizontally swipeable on touch) */}
+        <div
+          className="relative z-10 mt-2"
+          onTouchMove={(e) => e.stopPropagation()}
+        >
+          <div className="ycha-swipe-text text-sm font-extrabold text-white">
+            {locked ? '??? (미보유)' : card.name}
+          </div>
+          <div className="ycha-swipe-text text-[11px] text-slate-300/80">{card.handle}</div>
           {!compact && !locked && (
-            <p className="mt-1 line-clamp-2 min-h-[28px] text-[11px] leading-snug text-slate-300/90">
+            <p className="ycha-swipe-text mt-1 text-[11px] leading-snug text-slate-300/90">
               “{card.quote}”
             </p>
           )}

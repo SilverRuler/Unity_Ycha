@@ -1,6 +1,6 @@
-import React from 'react';
-import { Bell, Crown, Flame, Pin, Trophy, X } from 'lucide-react';
-import type { YchaLogItem, YchaNotice, YchaRankingRow } from '@/types';
+import React, { useState } from 'react';
+import { Bell, ChevronRight, Crown, Flame, Pin, Trophy, X } from 'lucide-react';
+import type { YchaCardDef, YchaLogItem, YchaNotice, YchaRankingRow, YchaTierKey } from '@/types';
 
 interface NoticesModalProps {
   open: boolean;
@@ -105,7 +105,19 @@ interface HallOfFameModalProps {
   recentLogs: YchaLogItem[];
   titleLabelMap: Map<string, string>;
   currentMember: string;
+  cards: YchaCardDef[];
+  tierOrder: YchaTierKey[];
+  xrCount: number;
 }
+
+const TIER_PILL: Record<YchaTierKey, string> = {
+  LR: 'bg-gradient-to-r from-pink-500 via-amber-300 to-cyan-400 text-slate-950 font-black',
+  UR: 'bg-gradient-to-r from-rose-500 to-amber-300 text-slate-950 font-black',
+  SSR: 'bg-gradient-to-r from-amber-400 to-yellow-200 text-slate-950 font-black',
+  SR: 'bg-purple-500 text-white font-bold',
+  R: 'bg-sky-500 text-slate-950 font-bold',
+  N: 'bg-slate-600 text-slate-100 font-semibold',
+};
 
 export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
   open,
@@ -114,8 +126,42 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
   recentLogs,
   titleLabelMap,
   currentMember,
+  cards,
+  tierOrder,
+  xrCount,
 }) => {
+  const [inspectTarget, setInspectTarget] = useState<string | null>(null);
+  const [inspectCards, setInspectCards] = useState<Array<{ card: YchaCardDef; count: number }>>([]);
+  const [inspectLoading, setInspectLoading] = useState(false);
+
   if (!open) return null;
+
+  const inspectMember = async (memberName: string) => {
+    setInspectTarget(memberName);
+    setInspectLoading(true);
+    try {
+      const res = await fetch(`/api/ycha/state?member=${encodeURIComponent(memberName)}&_t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      const json = await res.json();
+      const cardMap: Record<string, { count?: number }> = json?.profile?.cards || {};
+      const owned = cards
+        .map((c) => ({ card: c, count: Number(cardMap[c.id]?.count) || 0 }))
+        .filter((x) => x.count > 0)
+        .sort((a, b) => {
+          const ta = tierOrder.indexOf(a.card.tier);
+          const tb = tierOrder.indexOf(b.card.tier);
+          if (ta !== tb) return ta - tb;
+          if (b.count !== a.count) return b.count - a.count;
+          return a.card.name.localeCompare(b.card.name, 'ko');
+        });
+      setInspectCards(owned);
+    } catch {
+      setInspectCards([]);
+    } finally {
+      setInspectLoading(false);
+    }
+  };
 
   const top3 = ranking.slice(0, 3);
   const topChallenge = [...ranking].sort((a, b) => b.challengeBest - a.challengeBest).slice(0, 3);
@@ -137,7 +183,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-black text-white">Y챠 명예의 전당</h2>
-              <p className="text-xs text-slate-400">12인 도감 컬렉션 · XR 각성 · 도전 스코어 TOP</p>
+              <p className="text-xs text-slate-400">닉네임을 누르면 해당 멤버의 보유 카드를 레어도 순으로 볼 수 있습니다.</p>
             </div>
           </div>
           <button
@@ -150,12 +196,71 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
         </div>
 
         <div className="mt-4 space-y-5">
+          {/* Selected Member Owned Cards Viewer (sorted by rarity) */}
+          {inspectTarget && (
+            <div className="rounded-2xl border border-cyan-400/45 bg-cyan-950/20 p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-black text-white">
+                    🃏 <span className="text-cyan-300">{inspectTarget}</span>님의 보유 카드 ({inspectCards.length}종 · 레어도 순)
+                  </h3>
+                  <p className="text-[11px] text-slate-400">카드 이름이 짤릴 경우 좌우로 드래그해 확인하세요.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInspectTarget(null)}
+                  className="rounded-lg border border-white/15 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-slate-300 hover:text-white"
+                >
+                  닫기
+                </button>
+              </div>
+              {inspectLoading ? (
+                <div className="py-6 text-center text-xs font-bold text-cyan-300">보유 카드 불러오는 중...</div>
+              ) : inspectCards.length === 0 ? (
+                <div className="py-5 text-center text-xs text-slate-400">아직 보유한 카드가 없습니다.</div>
+              ) : (
+                <div className="grid max-h-64 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                  {inspectCards.map(({ card, count }) => (
+                    <div
+                      key={card.id}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        count >= xrCount
+                          ? 'border-yellow-400/60 bg-black/70'
+                          : 'border-white/10 bg-slate-950/75'
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${TIER_PILL[card.tier]}`}>
+                          {card.tier}
+                        </span>
+                        {count >= xrCount && (
+                          <span className="shrink-0 rounded bg-yellow-400 px-1 py-0.5 text-[9px] font-black text-black">
+                            XR
+                          </span>
+                        )}
+                        <span className="shrink-0 text-base">{card.emoji}</span>
+                        <div className="ycha-swipe-text min-w-0 flex-1 font-bold text-white">
+                          {card.name} <span className="text-[10px] font-normal text-slate-400">({card.subs})</span>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-black text-cyan-300">
+                        ×{count}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Top 3 Collection Podium */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {top3.map((r, idx) => (
-              <div
+              <button
                 key={r.member}
-                className={`rounded-2xl border p-4 text-center ${
+                type="button"
+                onClick={() => void inspectMember(r.member)}
+                className={`rounded-2xl border p-4 text-center transition hover:brightness-110 cursor-pointer ${
                   idx === 0
                     ? 'border-amber-300 bg-gradient-to-b from-amber-500/20 to-slate-900'
                     : idx === 1
@@ -164,7 +269,9 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
                 }`}
               >
                 <div className="text-2xl">{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</div>
-                <div className="mt-1 text-base font-black text-white">{r.member}</div>
+                <div className="mt-1 inline-flex items-center gap-1 text-base font-black text-white underline decoration-white/25 underline-offset-4">
+                  {r.member} <ChevronRight className="h-3.5 w-3.5 text-cyan-300" />
+                </div>
                 <div className="text-[11px] text-amber-300">
                   {r.equippedTitleId ? titleLabelMap.get(r.equippedTitleId) || '수집가' : '수집가'}
                 </div>
@@ -174,7 +281,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
                 <div className="mt-1 text-[11px] text-slate-400">
                   XR {r.xrCount} · LR {r.lrCount || 0} · UR {r.urCount || 0}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 
@@ -185,12 +292,17 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
             </h3>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               {topChallenge.map((r, i) => (
-                <div key={r.member} className="flex items-center justify-between rounded-xl bg-black/35 px-3 py-2 text-xs">
+                <button
+                  key={r.member}
+                  type="button"
+                  onClick={() => void inspectMember(r.member)}
+                  className="flex items-center justify-between rounded-xl bg-black/35 px-3 py-2 text-xs hover:bg-black/55 cursor-pointer"
+                >
                   <span className="font-bold text-white">
                     {i + 1}위 {r.member}
                   </span>
                   <span className="font-black text-fuchsia-300">{r.challengeBest.toLocaleString()}점</span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -201,7 +313,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
               <thead className="border-b border-white/10 bg-black/40 text-slate-400">
                 <tr>
                   <th className="px-3 py-2.5">순위</th>
-                  <th className="px-3 py-2.5">멤버</th>
+                  <th className="px-3 py-2.5">멤버 (클릭)</th>
                   <th className="px-3 py-2.5">수집 도감</th>
                   <th className="px-3 py-2.5">XR</th>
                   <th className="px-3 py-2.5">LR/UR</th>
@@ -210,9 +322,24 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
               </thead>
               <tbody className="divide-y divide-white/5">
                 {ranking.map((r, idx) => (
-                  <tr key={r.member} className={r.member === currentMember ? 'bg-cyan-500/15' : ''}>
+                  <tr
+                    key={r.member}
+                    onClick={() => void inspectMember(r.member)}
+                    className={`cursor-pointer transition hover:bg-cyan-500/10 ${
+                      inspectTarget === r.member
+                        ? 'bg-cyan-500/20'
+                        : r.member === currentMember
+                        ? 'bg-cyan-500/10'
+                        : ''
+                    }`}
+                  >
                     <td className="px-3 py-2 font-black text-amber-300">#{idx + 1}</td>
-                    <td className="px-3 py-2 font-black text-white">{r.member}</td>
+                    <td className="px-3 py-2 font-black text-white">
+                      <span className="inline-flex items-center gap-1 underline decoration-cyan-400/40 underline-offset-2">
+                        {r.member}
+                        <ChevronRight className="h-3 w-3 text-cyan-400" />
+                      </span>
+                    </td>
                     <td className="px-3 py-2 font-bold text-cyan-300">
                       {r.kinds}/{r.total} ({r.pct}%)
                     </td>
@@ -235,7 +362,7 @@ export const HallOfFameModal: React.FC<HallOfFameModalProps> = ({
               </h3>
               <div className="space-y-1.5 text-xs">
                 {rareLogs.map((l) => (
-                  <div key={l.id} className="rounded-lg bg-black/35 px-3 py-1.5 text-slate-200">
+                  <div key={l.id} className="ycha-swipe-text rounded-lg bg-black/35 px-3 py-1.5 text-slate-200">
                     {l.text}
                   </div>
                 ))}

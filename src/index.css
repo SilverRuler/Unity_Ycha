@@ -11,6 +11,26 @@
   }
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.ycha-swipe-text {
+  overflow-x: auto;
+  white-space: nowrap;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.ycha-swipe-text::-webkit-scrollbar {
+  display: none;
+}
+
 /* 3D Card Tilt & Holo Shaders */
 .ycha-card-scene {
   perspective: 900px;
