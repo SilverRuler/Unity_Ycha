@@ -1,19 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
+  ArrowLeft,
   Award,
+  Bell,
   BookOpen,
   CalendarHeart,
   Check,
   ChevronDown,
   Coins,
   Crown,
-  ExternalLink,
   Flame,
   HelpCircle,
   Lock,
   PackageOpen,
   Search,
+  ShieldCheck,
   Sparkles,
   Store,
   Trophy,
@@ -26,6 +28,9 @@ import { HoloCard } from '@/components/HoloCard';
 import { ShelfPoster } from '@/components/ShelfPoster';
 import { ChallengeMode } from '@/components/ChallengeMode';
 import { GuideModal } from '@/components/GuideModal';
+import { AdminModal } from '@/components/AdminModal';
+import { HallOfFameModal, NoticesModal } from '@/components/NoticeHallModals';
+import { PackOpenStage } from '@/components/PackOpenStage';
 
 type TabKey = 'open' | 'dex' | 'shop' | 'shelf' | 'challenge';
 
@@ -67,6 +72,14 @@ export default function App() {
   const [claimErr, setClaimErr] = useState<string | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
   const [showMemberPicker, setShowMemberPicker] = useState(false);
+  const [showNotices, setShowNotices] = useState(false);
+  const [showHallOfFame, setShowHallOfFame] = useState(false);
+  const [showAdmin, setShowAdmin] = useState(false);
+  const [showPackStage, setShowPackStage] = useState(false);
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return sessionStorage.getItem('aial_is_admin') === 'true' || localStorage.getItem('aial_is_admin') === 'true';
+  });
 
   // Dex filters
   const [dexSub, setDexSub] = useState<'cards' | 'sets' | 'ach' | 'rank'>('cards');
@@ -179,7 +192,11 @@ export default function App() {
           ? ` · 🎉 세트 완성 (+${json.newlyCompletedSets.reduce((a: number, b: any) => a + b.rewardPts, 0)}pt)`
           : '';
       setLastBanner(`${bannerTitle} · +${json.gainedPts || 0} pt${setMsg}`);
-      fireCelebration(drawn);
+      if (payload.mode === 'sol_pack') {
+        setShowPackStage(true);
+      } else {
+        fireCelebration(drawn);
+      }
       await fetchState(member);
     } catch {
       showToast('네트워크 오류가 발생했습니다.', 'err');
@@ -263,37 +280,76 @@ export default function App() {
       {/* Top Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070912]/88 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-fuchsia-500 text-xl font-black text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.4)]">
-              Y
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-black tracking-tight text-white">Y챠</h1>
-                <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-black text-cyan-300 border border-cyan-400/30">
-                  SOL CARD GACHA
-                </span>
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <a
+              href="https://win.silverruler.cloud"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>식사배틀로 복귀</span>
+            </a>
+
+            <div className="flex items-center gap-2">
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 via-sky-500 to-fuchsia-500 text-lg font-black text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.4)]">
+                Y
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <a href="https://win.silverruler.cloud" className="inline-flex items-center gap-0.5 hover:text-white">
-                  위너 홈 <ExternalLink className="h-2.5 w-2.5" />
-                </a>
-                <span>·</span>
-                <a href="https://gacha2.silverruler.cloud" className="inline-flex items-center gap-0.5 hover:text-cyan-300">
-                  크레인 가챠 <ExternalLink className="h-2.5 w-2.5" />
-                </a>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h1 className="text-base sm:text-lg font-black tracking-tight text-white">Y챠</h1>
+                  <span className="rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[10px] font-black text-cyan-300 border border-cyan-400/30">
+                    SOL CARD GACHA
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdmin(true)}
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-black transition cursor-pointer ${
+                      isAdmin
+                        ? 'border-amber-400/60 bg-amber-400/20 text-amber-200 hover:bg-amber-400/30'
+                        : 'border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                    }`}
+                    title="Y챠 관리자 로그인 및 콘솔"
+                  >
+                    {isAdmin ? <ShieldCheck className="h-3 w-3 text-amber-300" /> : <Lock className="h-2.5 w-2.5" />}
+                    <span>관리자</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {/* Hall of Fame button (left of 공지사항) */}
+            <button
+              type="button"
+              onClick={() => setShowHallOfFame(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-slate-900 px-2.5 sm:px-3 py-2 text-xs font-black text-amber-300 hover:border-amber-400/70 hover:bg-amber-500/10 transition cursor-pointer"
+            >
+              <Trophy className="h-3.5 w-3.5 text-amber-400" />
+              <span>명예의 전당</span>
+            </button>
+
+            {/* Notices button (left of 사용방법) */}
+            <button
+              type="button"
+              onClick={() => setShowNotices(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-slate-900 px-2.5 sm:px-3 py-2 text-xs font-black text-sky-200 hover:border-sky-400/70 hover:bg-sky-500/10 transition cursor-pointer"
+            >
+              <Bell className="h-3.5 w-3.5 text-sky-400" />
+              <span>공지사항</span>
+              {(data.notices?.length || 0) > 0 && (
+                <span className="rounded-full bg-sky-500/25 px-1.5 py-0.2 text-[10px] font-bold text-sky-200">
+                  {data.notices?.length}
+                </span>
+              )}
+            </button>
+
             {/* How-to Guide button (left of player selector) */}
             <button
               type="button"
               onClick={() => setShowHowTo(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-black text-slate-200 hover:border-cyan-400/60 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 sm:px-3 py-2 text-xs font-black text-slate-200 hover:border-cyan-400/60 hover:bg-slate-800 hover:text-white transition cursor-pointer"
             >
-              <HelpCircle className="h-4 w-4 text-orange-400" />
+              <HelpCircle className="h-3.5 w-3.5 text-orange-400" />
               <span>사용방법</span>
             </button>
 
@@ -1134,6 +1190,47 @@ export default function App() {
         tierOrder={tierOrder}
         xrCount={xrCount}
         guaranteeNewCost={data.pricing.guaranteeNewCost}
+      />
+
+      {/* Notices Modal */}
+      <NoticesModal
+        open={showNotices}
+        onClose={() => setShowNotices(false)}
+        notices={data.notices || []}
+        isAdmin={isAdmin}
+        onOpenAdmin={() => setShowAdmin(true)}
+      />
+
+      {/* Hall of Fame Modal */}
+      <HallOfFameModal
+        open={showHallOfFame}
+        onClose={() => setShowHallOfFame(false)}
+        ranking={data.ranking}
+        recentLogs={data.recentLogs}
+        titleLabelMap={titleLabelMap}
+        currentMember={member}
+      />
+
+      {/* Admin Login / Console Modal */}
+      <AdminModal
+        open={showAdmin}
+        onClose={() => setShowAdmin(false)}
+        isAdmin={isAdmin}
+        members={data.members}
+        notices={data.notices || []}
+        onAuthChange={setIsAdmin}
+        onRefreshState={() => fetchState(member)}
+        onToast={showToast}
+      />
+
+      {/* Pack Tear & Card Flip Opening Stage */}
+      <PackOpenStage
+        open={showPackStage}
+        pack={activePackDef}
+        bannerTitle={lastBanner || `${activePackDef.title} 개봉`}
+        drawn={lastDrawn || []}
+        xrCount={xrCount}
+        onClose={() => setShowPackStage(false)}
       />
     </div>
   );

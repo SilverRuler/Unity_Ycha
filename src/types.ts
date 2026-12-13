@@ -90,9 +90,20 @@ export interface YchaRankingRow {
   total: number;
   pct: number;
   xrCount: number;
+  lrCount?: number;
+  urCount?: number;
+  solSpent?: number;
   packs: number;
   challengeBest: number;
   equippedTitleId: string | null;
+}
+
+export interface YchaNotice {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  createdAt: number;
 }
 
 export interface YchaLogItem {
@@ -119,6 +130,7 @@ export interface YchaStateResponse {
   unlockedAchIds: string[];
   sets: YchaSetStatus[];
   ranking: YchaRankingRow[];
+  notices?: YchaNotice[];
   recentLogs: YchaLogItem[];
   pricing: {
     bundles: YchaSolBundle[];
