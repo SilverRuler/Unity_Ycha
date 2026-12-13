@@ -1283,7 +1283,12 @@ export default function App() {
         tiers={tiers}
         tierOrder={tierOrder}
         xrCount={xrCount}
+        maxEnhance={maxEnhance}
         guaranteeNewCost={data.pricing.guaranteeNewCost}
+        enhanceSteps={enhanceSteps}
+        tierSynthRules={tierSynthRules}
+        mythicRecipes={mythicRecipes}
+        cards={cards}
       />
 
       {/* Notices Modal */}
