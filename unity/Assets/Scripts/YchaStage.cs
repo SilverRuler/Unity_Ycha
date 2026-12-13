@@ -242,7 +242,9 @@ public class YchaStage : MonoBehaviour
         sh.scale = new Vector3(6.5f, 0.5f, 3.5f);
         var vel = ambientDust.velocityOverLifetime;
         vel.enabled = true;
+        vel.x = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
         vel.y = new ParticleSystem.MinMaxCurve(0.45f, 1.15f);
+        vel.z = new ParticleSystem.MinMaxCurve(-0.12f, 0.12f);
         ambientDust.Play();
 
         burstFx = CreateBurstPS("BurstFX", 0, 0.14f, 1.1f, false);
