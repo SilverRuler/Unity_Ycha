@@ -89,6 +89,7 @@ export default function App() {
   const unityCtrlRef = useRef<UnityStageController | null>(null);
   const [unityReady, setUnityReady] = useState(false);
   const showcasedMemberRef = useRef<string>('');
+  const lastAutoCardIdRef = useRef<string>('');
   const handleUnityControllerReady = useCallback((c: UnityStageController) => {
     unityCtrlRef.current = c;
     setUnityReady(c.ready);
@@ -283,19 +284,30 @@ export default function App() {
     [profile, xrCount, enhanceSteps]
   );
 
-  // Unity 준비 완료 또는 멤버 전환 시, 보유 중인 고레어도(MR/LR/UR 우선) 카드 중 랜덤 표시
+  // Unity 준비 완료, 멤버 전환, 또는 당겨서 새로고침 시 보유 중인 고레어도 카드 중 무작위 표시
+  const pickRandomOwnedHighCard = useCallback(
+    (cardList: YchaCardDef[], profCards: Record<string, { count: number }>, fallback: YchaCardDef) => {
+      const owned = cardList.filter((c) => (profCards[c.id]?.count || 0) > 0);
+      const topHigh = owned.filter((c) => c.tier === 'MR' || c.tier === 'LR' || c.tier === 'UR');
+      const midHigh = owned.filter((c) => c.tier === 'SSR' || c.tier === 'SR');
+      const basePool = topHigh.length > 0 ? topHigh : midHigh.length > 0 ? midHigh : owned;
+      const diffPool = basePool.filter((c) => c.id !== lastAutoCardIdRef.current);
+      const pool = diffPool.length > 0 ? diffPool : basePool;
+      const picked = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : fallback;
+      lastAutoCardIdRef.current = picked.id;
+      return picked;
+    },
+    []
+  );
+
   useEffect(() => {
     if (!unityReady || !data || !profile || data.member !== member) return;
     if (showcasedMemberRef.current === data.member) return;
     showcasedMemberRef.current = data.member;
 
-    const owned = cards.filter((c) => (profile.cards[c.id]?.count || 0) > 0);
-    const topHigh = owned.filter((c) => c.tier === 'MR' || c.tier === 'LR' || c.tier === 'UR');
-    const midHigh = owned.filter((c) => c.tier === 'SSR' || c.tier === 'SR');
-    const pool = topHigh.length > 0 ? topHigh : midHigh.length > 0 ? midHigh : owned;
-    const picked = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : data.dailyCard;
+    const picked = pickRandomOwnedHighCard(cards, profile.cards, data.dailyCard);
     showcaseCard(picked);
-  }, [unityReady, data, profile, cards, showcaseCard]);
+  }, [unityReady, data, profile, cards, member, pickRandomOwnedHighCard, showcaseCard]);
 
   const triggerPullRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
@@ -307,6 +319,7 @@ export default function App() {
       // ignore vibrate failure
     }
     const t0 = Date.now();
+    showcasedMemberRef.current = '';
     await fetchState(member);
     const elapsed = Date.now() - t0;
     if (elapsed < 450) await new Promise((r) => setTimeout(r, 450 - elapsed));

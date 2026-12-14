@@ -24,9 +24,18 @@ type OverlayMode = 'idle' | 'pack_sealed' | 'pack_reveal' | 'enhance' | 'fuse';
 export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onControllerReady, onCloseStage }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const unityRef = useRef<UnityInstance | null>(null);
+  const pendingSendRef = useRef<Array<{ obj: string; method: string; arg: string }>>([]);
   const opSeqRef = useRef(0);
   const packPreparedRef = useRef(true);
   const pendingTearRef = useRef(false);
+
+  const sendToUnity = (obj: string, method: string, arg: string) => {
+    if (unityRef.current) {
+      unityRef.current.SendMessage(obj, method, arg);
+    } else {
+      pendingSendRef.current.push({ obj, method, arg });
+    }
+  };
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -60,7 +69,7 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
       (type, data) => {
         if (!alive) return;
         if (type === 'ready') {
-          setReady(true);
+          if (unityRef.current) setReady(true);
         } else if (type === 'card_flipped') {
           ychaSfx.flip(String(data?.tier || 'N'));
           setFlippedCount((c) => c + 1);
@@ -81,6 +90,10 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
       .then((inst) => {
         if (!alive) return;
         unityRef.current = inst;
+        const queued = pendingSendRef.current.splice(0);
+        for (const msg of queued) {
+          inst.SendMessage(msg.obj, msg.method, msg.arg);
+        }
         setReady(true);
       })
       .catch((e) => {
@@ -124,7 +137,7 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
         setHeroHud({ name: card.name, tier: card.tier, level, power, subs: card.subs });
         void toPayload(card, level, count, power, xrCount).then((payload) => {
           if (seq !== opSeqRef.current) return;
-          unityRef.current?.SendMessage('Game', 'JsShowcase', JSON.stringify(payload));
+          sendToUnity('Game', 'JsShowcase', JSON.stringify(payload));
         });
       },
       openPack(pack, drawn, title, xrCount) {
