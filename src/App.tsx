@@ -320,7 +320,8 @@ export default function App() {
     const elapsed = Date.now() - t0;
     if (elapsed < 450) await new Promise((r) => setTimeout(r, 450 - elapsed));
     setPullState('complete');
-    await new Promise((r) => setTimeout(r, 320));
+    await new Promise((r) => setTimeout(r, 600));
+    pullDistanceRef.current = 0;
     setPullDistance(0);
     setIsPullRefreshing(false);
     setPullState('pull');
@@ -361,9 +362,11 @@ export default function App() {
         isDraggingPullRef.current = true;
         if (e.cancelable) e.preventDefault();
         const damped = Math.min(Math.pow(dy, 0.82) * 1.6, MAX_PULL);
+        pullDistanceRef.current = damped;
         setPullDistance(damped);
         setPullState(damped >= PULL_THRESHOLD ? 'ready' : 'pull');
       } else {
+        pullDistanceRef.current = 0;
         setPullDistance(0);
         setPullState('pull');
       }
@@ -404,6 +407,7 @@ export default function App() {
       if (dy > 8) {
         isDraggingPullRef.current = true;
         const damped = Math.min(Math.pow(dy, 0.82) * 1.6, MAX_PULL);
+        pullDistanceRef.current = damped;
         setPullDistance(damped);
         setPullState(damped >= PULL_THRESHOLD ? 'ready' : 'pull');
       }
