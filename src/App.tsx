@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
+  ArrowDown,
   ArrowLeft,
   Award,
   Bell,
   BookOpen,
   CalendarHeart,
   Check,
+  CheckCircle2,
   ChevronDown,
   Coins,
   Crown,
@@ -15,6 +17,7 @@ import {
   HelpCircle,
   Lock,
   PackageOpen,
+  RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -81,6 +84,24 @@ export default function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showPackStage, setShowPackStage] = useState(false);
   const unityCtrlRef = useRef<UnityStageController | null>(null);
+  const [unityReady, setUnityReady] = useState(false);
+  const showcasedMemberRef = useRef<string>('');
+  const handleUnityControllerReady = useCallback((c: UnityStageController) => {
+    unityCtrlRef.current = c;
+    setUnityReady(c.ready);
+  }, []);
+
+  // 끌어당겨 새로고침 (Pull to Refresh)
+  const [pullDistance, setPullDistance] = useState(0);
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const [pullState, setPullState] = useState<'pull' | 'ready' | 'refreshing' | 'complete'>('pull');
+  const touchStartRef = useRef<{ y: number; x: number; active: boolean }>({ y: 0, x: 0, active: false });
+  const mouseStartRef = useRef<{ y: number; active: boolean }>({ y: 0, active: false });
+  const isDraggingPullRef = useRef(false);
+  const pullDistanceRef = useRef(0);
+  useEffect(() => {
+    pullDistanceRef.current = pullDistance;
+  }, [pullDistance]);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return sessionStorage.getItem('aial_is_admin') === 'true' || localStorage.getItem('aial_is_admin') === 'true';
@@ -259,6 +280,168 @@ export default function App() {
     [profile, xrCount, enhanceSteps]
   );
 
+  // Unity 준비 완료 또는 멤버 전환 시, 고정 프리렌 대신 해당 멤버의 대표 카드(최강/선반/데일리) 자동 표시
+  useEffect(() => {
+    if (!unityReady || !data || !profile || data.member !== member) return;
+    if (showcasedMemberRef.current === data.member) return;
+    showcasedMemberRef.current = data.member;
+
+    let bestCard: YchaCardDef | null = null;
+    const shelfFirst = profile.favoriteShelf?.[0];
+    if (shelfFirst && (profile.cards[shelfFirst]?.count || 0) > 0) {
+      bestCard = cards.find((c) => c.id === shelfFirst) || null;
+    }
+    if (!bestCard) {
+      let bestPower = -1;
+      for (const c of cards) {
+        const entry = profile.cards[c.id];
+        if (!entry || (entry.count || 0) <= 0) continue;
+        const pwr = calcCardPower(c, entry.level || 0, entry.count, xrCount, enhanceSteps);
+        if (pwr > bestPower) {
+          bestPower = pwr;
+          bestCard = c;
+        }
+      }
+    }
+    showcaseCard(bestCard || data.dailyCard);
+  }, [unityReady, data, profile, cards, xrCount, enhanceSteps, showcaseCard]);
+
+  const triggerPullRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    setPullState('refreshing');
+    setPullDistance(52);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(25);
+    } catch {
+      // ignore vibrate failure
+    }
+    const t0 = Date.now();
+    await fetchState(member);
+    const elapsed = Date.now() - t0;
+    if (elapsed < 450) await new Promise((r) => setTimeout(r, 450 - elapsed));
+    setPullState('complete');
+    await new Promise((r) => setTimeout(r, 320));
+    setPullDistance(0);
+    setIsPullRefreshing(false);
+    setPullState('pull');
+  }, [fetchState, member]);
+
+  useEffect(() => {
+    const anyModal = showHowTo || showMemberPicker || showNotices || showHallOfFame || showAdmin || showPackStage;
+    if (anyModal) return;
+
+    const PULL_THRESHOLD = 65;
+    const MAX_PULL = 90;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.scrollY > 5 || isPullRefreshing) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('#ycha-unity-canvas')) return;
+      const t = e.touches[0];
+      touchStartRef.current = { y: t.clientY, x: t.clientX, active: true };
+      isDraggingPullRef.current = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touchStartRef.current.active || isPullRefreshing) return;
+      if (window.scrollY > 0) {
+        touchStartRef.current.active = false;
+        isDraggingPullRef.current = false;
+        setPullDistance(0);
+        return;
+      }
+      const t = e.touches[0];
+      const dy = t.clientY - touchStartRef.current.y;
+      const dx = t.clientX - touchStartRef.current.x;
+      if (Math.abs(dx) > dy && !isDraggingPullRef.current) {
+        touchStartRef.current.active = false;
+        return;
+      }
+      if (dy > 0) {
+        isDraggingPullRef.current = true;
+        if (e.cancelable) e.preventDefault();
+        const damped = Math.min(Math.pow(dy, 0.82) * 1.6, MAX_PULL);
+        setPullDistance(damped);
+        setPullState(damped >= PULL_THRESHOLD ? 'ready' : 'pull');
+      } else {
+        setPullDistance(0);
+        setPullState('pull');
+      }
+    };
+
+    const onTouchEnd = async () => {
+      if (!touchStartRef.current.active && !isDraggingPullRef.current) return;
+      touchStartRef.current.active = false;
+      const dist = pullDistanceRef.current;
+      if (isDraggingPullRef.current && dist >= PULL_THRESHOLD) {
+        isDraggingPullRef.current = false;
+        await triggerPullRefresh();
+      } else {
+        isDraggingPullRef.current = false;
+        setPullDistance(0);
+        setPullState('pull');
+      }
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (window.scrollY > 5 || isPullRefreshing) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, input, textarea, select, a, [role="button"], #ycha-unity-canvas')) return;
+      if (e.clientY > 220) return;
+      mouseStartRef.current = { y: e.clientY, active: true };
+      isDraggingPullRef.current = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!mouseStartRef.current.active || isPullRefreshing) return;
+      if (window.scrollY > 0) {
+        mouseStartRef.current.active = false;
+        isDraggingPullRef.current = false;
+        setPullDistance(0);
+        return;
+      }
+      const dy = e.clientY - mouseStartRef.current.y;
+      if (dy > 8) {
+        isDraggingPullRef.current = true;
+        const damped = Math.min(Math.pow(dy, 0.82) * 1.6, MAX_PULL);
+        setPullDistance(damped);
+        setPullState(damped >= PULL_THRESHOLD ? 'ready' : 'pull');
+      }
+    };
+
+    const onMouseUp = async () => {
+      if (!mouseStartRef.current.active) return;
+      mouseStartRef.current.active = false;
+      const dist = pullDistanceRef.current;
+      if (isDraggingPullRef.current && dist >= PULL_THRESHOLD) {
+        isDraggingPullRef.current = false;
+        await triggerPullRefresh();
+      } else {
+        isDraggingPullRef.current = false;
+        setPullDistance(0);
+        setPullState('pull');
+      }
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd);
+    window.addEventListener('touchcancel', onTouchEnd);
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, [showHowTo, showMemberPicker, showNotices, showHallOfFame, showAdmin, showPackStage, isPullRefreshing, triggerPullRefresh]);
+
   const ownedKinds = useMemo(() => {
     if (!profile) return 0;
     return Object.values(profile.cards).filter((c) => (c?.count || 0) > 0).length;
@@ -309,6 +492,56 @@ export default function App() {
 
   return (
     <div className="min-h-screen pb-16">
+      {/* 상단 끌어당겨 새로고침 (Pull to Refresh) 플로팅 뱃지 */}
+      {(pullDistance > 0 || isPullRefreshing) && (
+        <div
+          className="fixed top-2.5 left-0 right-0 z-50 flex justify-center pointer-events-none select-none transition-all duration-150"
+          style={{
+            transform: `translateY(${Math.max(pullDistance - 50, 0)}px)`,
+            opacity: pullDistance > 10 ? Math.min((pullDistance - 10) / 25, 1) : 0,
+          }}
+        >
+          <div
+            className={`px-4 py-2 rounded-full backdrop-blur-md shadow-2xl flex items-center space-x-2 text-xs font-bold border transition-all ${
+              pullState === 'complete'
+                ? 'bg-emerald-950/95 border-emerald-500 text-emerald-300 shadow-emerald-500/30'
+                : pullState === 'ready'
+                ? 'bg-amber-950/95 border-amber-400 text-amber-200 shadow-amber-500/40 scale-105 ring-2 ring-amber-400/30'
+                : pullState === 'refreshing'
+                ? 'bg-slate-900/95 border-cyan-500/80 text-cyan-300 shadow-cyan-500/30'
+                : 'bg-slate-900/90 border-slate-700 text-slate-300 shadow-slate-950/80'
+            }`}
+          >
+            {pullState === 'complete' ? (
+              <>
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 animate-bounce" />
+                <span>새로고침 완료!</span>
+              </>
+            ) : pullState === 'refreshing' ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin text-cyan-400" />
+                <span>최신 카드 데이터 갱신 중...</span>
+              </>
+            ) : pullState === 'ready' ? (
+              <>
+                <ArrowDown className="w-4 h-4 text-amber-300 -rotate-180 transition-transform duration-200" />
+                <span className="text-amber-200 font-extrabold">손을 놓으면 새로고침</span>
+              </>
+            ) : (
+              <>
+                <ArrowDown
+                  className="w-4 h-4 text-slate-400 transition-transform duration-100"
+                  style={{
+                    transform: `rotate(${Math.min((pullDistance / 65) * 180, 180)}deg)`,
+                  }}
+                />
+                <span className="text-slate-300">당겨서 새로고침</span>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Top Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#070912]/88 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 sm:py-3">
@@ -475,11 +708,7 @@ export default function App() {
 
       <main className="mx-auto mt-5 max-w-6xl space-y-6 px-4">
         {/* Persistent Unity 6 3D Hologram / Pack / Forge Stage */}
-        <UnityStageCanvas
-          onControllerReady={(c) => {
-            unityCtrlRef.current = c;
-          }}
-        />
+        <UnityStageCanvas onControllerReady={handleUnityControllerReady} />
 
         {claimErr && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-200">
