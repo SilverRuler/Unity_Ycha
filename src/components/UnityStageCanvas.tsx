@@ -32,6 +32,7 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
   const [packCards, setPackCards] = useState<YchaDrawnCard[]>([]);
   const [packPage, setPackPage] = useState(0);
   const [flippedCount, setFlippedCount] = useState(0);
+  const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
   const [resultText, setResultText] = useState('');
   const [heroHud, setHeroHud] = useState<{
     name: string;
@@ -58,6 +59,8 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
         } else if (type === 'card_flipped') {
           ychaSfx.flip(String(data?.tier || 'N'));
           setFlippedCount((c) => c + 1);
+          const fIdx = Number(data?.index);
+          if (Number.isFinite(fIdx)) setFlippedIndices((prev) => (prev.includes(fIdx) ? prev : [...prev, fIdx]));
           if (data?.tier === 'LR' || data?.tier === 'UR' || data?.tier === 'MR') {
             confetti({ particleCount: 75, spread: 70, origin: { y: 0.55 } });
           }
@@ -110,6 +113,7 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
         setPackCards(drawn);
         setPackPage(0);
         setFlippedCount(0);
+        setFlippedIndices([]);
         setResultText('');
         setOverlayMode('pack_sealed');
         setExpanded(true);
@@ -182,6 +186,15 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
     unityRef.current?.SendMessage('Game', 'JsPackPage', String(p));
   };
 
+  const scrollPack = (delta: number) => {
+    unityRef.current?.SendMessage('Game', 'JsScrollPack', String(delta));
+  };
+
+  const focusPackCard = (idx: number) => {
+    setPackPage(Math.floor(idx / 5));
+    unityRef.current?.SendMessage('Game', 'JsFocusPackCard', String(idx));
+  };
+
   const closeOverlay = () => {
     setOverlayMode('idle');
     setExpanded(false);
@@ -239,7 +252,7 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
 
       {/* Unity WebGL Viewport */}
       <div className={`relative w-full ${expanded ? 'flex-1 min-h-[380px]' : 'h-64 sm:h-80'}`}>
-        <canvas ref={canvasRef} id="ycha-unity-canvas" className="h-full w-full block cursor-grab active:cursor-grabbing" />
+        <canvas ref={canvasRef} id="ycha-unity-canvas" className="h-full w-full block cursor-grab active:cursor-grabbing touch-none" />
 
         {/* Loading Progress Overlay */}
         {!ready && (
@@ -275,48 +288,97 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
         )}
 
         {ready && overlayMode === 'pack_reveal' && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-wrap items-center justify-center gap-2 px-4">
-            {totalPages > 1 && (
-              <div className="pointer-events-auto inline-flex items-center gap-1 rounded-xl border border-white/15 bg-black/70 px-2 py-1 text-xs font-bold text-white">
-                <button
-                  type="button"
-                  disabled={packPage === 0}
-                  onClick={() => changePage(packPage - 1)}
-                  className="p-1 disabled:opacity-30"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span>
-                  {packPage + 1} / {totalPages} 페이지
-                </span>
-                <button
-                  type="button"
-                  disabled={packPage >= totalPages - 1}
-                  onClick={() => changePage(packPage + 1)}
-                  className="p-1 disabled:opacity-30"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+          <>
+            {/* Mobile Left/Right 3D Carousel Scroll Arrows */}
+            <button
+              type="button"
+              onClick={() => scrollPack(-1.85)}
+              className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full border border-white/20 bg-black/65 p-2 text-white shadow-lg backdrop-blur-sm hover:bg-black/85 md:hidden"
+              aria-label="왼쪽 카드 보기"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollPack(1.85)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-white/20 bg-black/65 p-2 text-white shadow-lg backdrop-blur-sm hover:bg-black/85 md:hidden"
+              aria-label="오른쪽 카드 보기"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-2 px-3">
+              {/* Quick swipe/tap card focus strip */}
+              <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto no-scrollbar rounded-xl border border-white/10 bg-black/70 px-2 py-1">
+                {packCards
+                  .slice(packPage * 5, packPage * 5 + 5)
+                  .map((d, localIdx) => {
+                    const globalIdx = packPage * 5 + localIdx;
+                    const isFlipped = flippedIndices.includes(globalIdx);
+                    return (
+                      <button
+                        key={`${d.card.id}_${globalIdx}`}
+                        type="button"
+                        onClick={() => focusPackCard(globalIdx)}
+                        className={`shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                          isFlipped
+                            ? 'border-cyan-400/50 bg-cyan-500/15 text-white'
+                            : 'border-white/15 bg-slate-900/90 text-slate-300 hover:border-cyan-400 hover:text-white'
+                        }`}
+                      >
+                        {isFlipped ? `#${globalIdx + 1} [${d.card.tier}] ${d.card.name}` : `🃏 카드 #${globalIdx + 1}`}
+                      </button>
+                    );
+                  })}
               </div>
-            )}
-            {flippedCount < packCards.length ? (
-              <button
-                type="button"
-                onClick={flipAll}
-                className="pointer-events-auto rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2 text-xs font-black text-slate-950 shadow-lg hover:brightness-110"
-              >
-                전체 카드 뒤집기 ✨
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={closeOverlay}
-                className="pointer-events-auto rounded-xl bg-cyan-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-cyan-300"
-              >
-                개봉 완료 (도감에서 보기)
-              </button>
-            )}
-          </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {totalPages > 1 && (
+                  <div className="pointer-events-auto inline-flex items-center gap-1 rounded-xl border border-white/15 bg-black/70 px-2 py-1 text-xs font-bold text-white">
+                    <button
+                      type="button"
+                      disabled={packPage === 0}
+                      onClick={() => changePage(packPage - 1)}
+                      className="p-1 disabled:opacity-30"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <span>
+                      {packPage + 1} / {totalPages} 페이지
+                    </span>
+                    <button
+                      type="button"
+                      disabled={packPage >= totalPages - 1}
+                      onClick={() => changePage(packPage + 1)}
+                      className="p-1 disabled:opacity-30"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+                {flippedCount < packCards.length ? (
+                  <button
+                    type="button"
+                    onClick={flipAll}
+                    className="pointer-events-auto rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 px-4 py-2 text-xs font-black text-slate-950 shadow-lg hover:brightness-110"
+                  >
+                    전체 카드 뒤집기 ✨
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={closeOverlay}
+                    className="pointer-events-auto rounded-xl bg-cyan-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-cyan-300"
+                  >
+                    개봉 완료 (도감에서 보기)
+                  </button>
+                )}
+              </div>
+              <span className="text-[10px] font-bold text-slate-300 bg-black/55 px-2.5 py-0.5 rounded-full md:hidden">
+                ◀ 화면을 좌우로 드래그하거나 버튼을 눌러 다른 카드를 보세요 ▶
+              </span>
+            </div>
+          </>
         )}
 
         {ready && (overlayMode === 'enhance' || overlayMode === 'fuse') && (

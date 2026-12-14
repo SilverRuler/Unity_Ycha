@@ -91,6 +91,7 @@ public class YchaStage : MonoBehaviour
     float targetTiltY;
     bool dragging;
     Vector2 lastPtr;
+    float dragAccum;
 
     // Pack open state
     GameObject packRoot;
@@ -101,6 +102,7 @@ public class YchaStage : MonoBehaviour
     List<YchaCardPayload> packCardPayloads = new List<YchaCardPayload>();
     bool[] packFlipped;
     int packPage = 0; // carousel page if >5 cards
+    float camScrollX = 0f;
 
     // Enhance / Fuse temp objects
     List<GameObject> tempFxObjs = new List<GameObject>();
@@ -328,6 +330,7 @@ public class YchaStage : MonoBehaviour
     {
         ClearStageObjects();
         mode = StageMode.Showcase;
+        camScrollX = 0f;
         var d = new YchaCardPayload
         {
             id = "c_frieren_aial",
@@ -533,6 +536,7 @@ public class YchaStage : MonoBehaviour
         if (d == null) return;
         ClearStageObjects();
         mode = StageMode.Showcase;
+        camScrollX = 0f;
         heroLight.color = TierColor(d.tier, d.color);
         heroRig = CreateCardRig(d, 0);
         heroRig.targetPos = new Vector3(0f, 0.08f, 0f);
@@ -632,6 +636,7 @@ public class YchaStage : MonoBehaviour
     void LayoutPackPage(int page)
     {
         packPage = page;
+        camScrollX = 0f;
         int perPage = 5;
         int start = page * perPage;
         for (int i = 0; i < packCards.Count; i++)
@@ -653,6 +658,48 @@ public class YchaStage : MonoBehaviour
             {
                 rig.root.SetActive(false);
             }
+        }
+    }
+
+    float VisibleHalfWidth()
+    {
+        if (!mainCam) return 3.2f;
+        float halfH = Mathf.Abs(camBasePos.z) * Mathf.Tan(mainCam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        return halfH * mainCam.aspect;
+    }
+
+    float GetMaxScrollX()
+    {
+        if (mode != StageMode.PackReveal || packCards.Count == 0) return 0f;
+        float maxCardX = 0f;
+        foreach (var c in packCards)
+        {
+            if (c.root && c.root.activeInHierarchy)
+                maxCardX = Mathf.Max(maxCardX, Mathf.Abs(c.targetPos.x) + c.targetScale.x * 0.92f);
+        }
+        return Mathf.Max(0f, maxCardX - VisibleHalfWidth() + 0.25f);
+    }
+
+    public void JsScrollPack(string deltaStr)
+    {
+        if (mode != StageMode.PackReveal) return;
+        if (float.TryParse(deltaStr, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float d))
+        {
+            float maxS = GetMaxScrollX();
+            camScrollX = Mathf.Clamp(camScrollX + d, -maxS, maxS);
+        }
+    }
+
+    public void JsFocusPackCard(string idxStr)
+    {
+        if (mode != StageMode.PackReveal) return;
+        if (int.TryParse(idxStr, out int idx) && idx >= 0 && idx < packCards.Count)
+        {
+            int targetPage = idx / 5;
+            if (targetPage != packPage) LayoutPackPage(targetPage);
+            float maxS = GetMaxScrollX();
+            camScrollX = Mathf.Clamp(packCards[idx].targetPos.x, -maxS, maxS);
+            if (!packFlipped[idx]) FlipCardAt(idx);
         }
     }
 
@@ -850,18 +897,21 @@ public class YchaStage : MonoBehaviour
         if (pedestalRing1) pedestalRing1.Rotate(0f, 0f, 18f * Time.deltaTime);
         if (pedestalRing2) pedestalRing2.Rotate(0f, 0f, -24f * Time.deltaTime);
 
-        // Camera shake
+        // Camera shake + horizontal mobile scroll in PackReveal
         if (mainCam)
         {
+            float maxS = GetMaxScrollX();
+            camScrollX = mode == StageMode.PackReveal ? Mathf.Clamp(camScrollX, -maxS, maxS) : 0f;
+            Vector3 desiredCam = new Vector3(camBasePos.x + camScrollX, camBasePos.y, camBasePos.z);
             if (shakeTime > 0f)
             {
                 shakeTime -= Time.deltaTime;
-                mainCam.transform.position = camBasePos + (Vector3)UnityEngine.Random.insideUnitCircle * shakeMag;
-                if (shakeTime <= 0f) { shakeMag = 0f; mainCam.transform.position = camBasePos; }
+                mainCam.transform.position = desiredCam + (Vector3)UnityEngine.Random.insideUnitCircle * shakeMag;
+                if (shakeTime <= 0f) { shakeMag = 0f; mainCam.transform.position = desiredCam; }
             }
             else
             {
-                mainCam.transform.position = Vector3.Lerp(mainCam.transform.position, camBasePos, Time.deltaTime * 8f);
+                mainCam.transform.position = Vector3.Lerp(mainCam.transform.position, desiredCam, Time.deltaTime * 11f);
             }
         }
 
@@ -920,7 +970,37 @@ public class YchaStage : MonoBehaviour
         {
             dragging = true;
             lastPtr = Input.mousePosition;
-            if (mainCam)
+            dragAccum = 0f;
+        }
+        else if (Input.GetMouseButton(0) && dragging)
+        {
+            Vector2 cur = Input.mousePosition;
+            Vector2 d = cur - lastPtr;
+            lastPtr = cur;
+            dragAccum += d.magnitude;
+
+            if (mode == StageMode.Showcase)
+            {
+                targetTiltY = Mathf.Clamp(targetTiltY - d.x * 0.35f, -180f, 180f);
+                targetTiltX = Mathf.Clamp(targetTiltX + d.y * 0.28f, -35f, 35f);
+            }
+            else if (mode == StageMode.PackReveal)
+            {
+                float unitsPerPx = (VisibleHalfWidth() * 2f) / Mathf.Max(200f, Screen.width);
+                float maxS = GetMaxScrollX();
+                camScrollX = Mathf.Clamp(camScrollX - d.x * unitsPerPx * 1.15f, -maxS, maxS);
+            }
+            else if (mode == StageMode.PackSealed && dragAccum > 45f)
+            {
+                JsTearPack("");
+                dragging = false;
+            }
+        }
+        else if (Input.GetMouseButtonUp(0))
+        {
+            bool wasTap = dragging && dragAccum < 16f;
+            dragging = false;
+            if (wasTap && mainCam)
             {
                 Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
                 if (Physics.Raycast(ray, out var hit, 30f))
@@ -928,7 +1008,6 @@ public class YchaStage : MonoBehaviour
                     if (mode == StageMode.PackSealed && hit.collider.gameObject == packRoot)
                     {
                         JsTearPack("");
-                        dragging = false;
                         return;
                     }
                     if (mode == StageMode.PackReveal)
@@ -942,18 +1021,6 @@ public class YchaStage : MonoBehaviour
                     }
                 }
             }
-        }
-        else if (Input.GetMouseButton(0) && dragging && mode == StageMode.Showcase)
-        {
-            Vector2 cur = Input.mousePosition;
-            Vector2 d = cur - lastPtr;
-            lastPtr = cur;
-            targetTiltY = Mathf.Clamp(targetTiltY - d.x * 0.35f, -180f, 180f);
-            targetTiltX = Mathf.Clamp(targetTiltX + d.y * 0.28f, -35f, 35f);
-        }
-        else if (Input.GetMouseButtonUp(0))
-        {
-            dragging = false;
         }
     }
 }
