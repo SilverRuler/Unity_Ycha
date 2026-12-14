@@ -29,7 +29,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import type { YchaCardDef, YchaDrawnCard, YchaPackKey, YchaStateResponse, YchaTierKey } from '@/types';
+import type { YchaCardDef, YchaDrawnCard, YchaPackDef, YchaPackKey, YchaSolBundle, YchaStateResponse, YchaTierKey } from '@/types';
 import { HoloCard } from '@/components/HoloCard';
 import { ShelfPoster } from '@/components/ShelfPoster';
 import { ChallengeMode } from '@/components/ChallengeMode';
@@ -81,6 +81,7 @@ export default function App() {
   const [showHowTo, setShowHowTo] = useState(false);
   const [showRateBanner, setShowRateBanner] = useState(false);
   const [showBoosterPanel, setShowBoosterPanel] = useState(false);
+  const [pendingOpenConfirm, setPendingOpenConfirm] = useState<{ pack: YchaPackDef; bundle: YchaSolBundle } | null>(null);
   const [showMemberPicker, setShowMemberPicker] = useState(false);
   const [showNotices, setShowNotices] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
@@ -842,120 +843,7 @@ export default function App() {
               </button>
             </div>
 
-            {/* 3. 팩 개봉하기 */}
-            <div className="rounded-3xl border border-white/15 bg-slate-900/80 p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{activePackDef.icon}</span>
-                  <div>
-                    <h3 className="text-base font-black text-white">팩 개봉하기 · [{activePackDef.title}]</h3>
-                    <p className="text-xs text-slate-400">
-                      현재 가챠 보유 SOL: <strong className="text-cyan-300">{data.availableSol.toFixed(5)} SOL</strong> ·
-                      1팩 = 카드 3장 (즉시 도감 반영 및 포인트 지급)
-                    </p>
-                  </div>
-                </div>
-                {opening && (
-                  <div className="ycha-pack-opening rounded-xl bg-cyan-500/20 px-3 py-1.5 text-xs font-black text-cyan-200 border border-cyan-400/40">
-                    ✨ 카드 팩 개봉 중...
-                  </div>
-                )}
-              </div>
-
-              {!isPackUnlocked ? (
-                <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 py-6 text-center">
-                  <p className="text-sm font-bold text-amber-200">
-                    [{activePackDef.title}] 팩은 먼저 {activePackDef.unlockCost} Y포인트로 해금해야 뽑을 수 있습니다.
-                  </p>
-                  <button
-                    onClick={() => void callAction({ action: 'unlock_pack', packId: activePackDef.key })}
-                    className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300"
-                  >
-                    🔓 지금 {activePackDef.unlockCost} pt로 해금하기 (보유 {profile.points} pt)
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  {data.pricing.bundles.map((b) => {
-                    const affordable = data.availableSol + 1e-9 >= b.solCost;
-                    return (
-                      <button
-                        key={b.count}
-                        disabled={opening || !affordable}
-                        onClick={() =>
-                          void callOpen(
-                            { mode: 'sol_pack', packId: activePackDef.key, count: b.count },
-                            `${activePackDef.icon} ${activePackDef.title} ${b.label}`
-                          )
-                        }
-                        className={`group relative flex flex-col items-start justify-between rounded-2xl border p-4 text-left transition-all ${
-                          b.count === 10
-                            ? 'border-amber-400/50 bg-gradient-to-br from-amber-500/15 to-fuchsia-500/15 hover:brightness-110'
-                            : b.count === 5
-                            ? 'border-purple-400/40 bg-gradient-to-br from-purple-500/15 to-cyan-500/10 hover:brightness-110'
-                            : 'border-cyan-400/40 bg-slate-950/70 hover:border-cyan-300'
-                        } disabled:cursor-not-allowed disabled:opacity-45`}
-                      >
-                        <div className="flex w-full items-center justify-between">
-                          <span className="text-base font-black text-white">{b.label}</span>
-                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
-                            {b.badge}
-                          </span>
-                        </div>
-                        <div className="mt-3 flex w-full items-center justify-between">
-                          <span className="text-sm font-black text-cyan-300">{b.solCost} SOL</span>
-                          <span className="text-[11px] font-bold text-slate-300 group-hover:text-white">
-                            {affordable ? '개봉하기 →' : 'SOL 부족'}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Revealed Cards Showcase */}
-            {lastDrawn && lastDrawn.length > 0 && (
-              <div className="rounded-3xl border border-cyan-400/35 bg-gradient-to-b from-slate-900/95 to-slate-950 p-5 shadow-2xl">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-bold text-cyan-300">개봉 결과 (클릭하면 상단 3D 무대에 표시됩니다)</div>
-                    <h3 className="text-lg font-black text-white">{lastBanner}</h3>
-                  </div>
-                  <button
-                    onClick={() => setLastDrawn(null)}
-                    className="rounded-xl border border-white/15 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
-                  >
-                    접기
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-                  {lastDrawn.map((d, idx) => {
-                    const lv = profile.cards[d.card.id]?.level || 0;
-                    const pwr = calcCardPower(d.card, lv, d.newCount, xrCount, enhanceSteps);
-                    return (
-                      <HoloCard
-                        key={`${d.card.id}_${idx}`}
-                        card={d.card}
-                        count={d.newCount}
-                        level={lv}
-                        power={pwr}
-                        xrCount={xrCount}
-                        isNew={d.isNew}
-                        justXr={d.justXr}
-                        gainedPts={d.gainedPts}
-                        animDelayMs={Math.min(idx * 45, 700)}
-                        onClick={() => showcaseCard(d.card)}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* 4. 부스터 팩 (기본으로 접기 상태) */}
+            {/* 3. 부스터 팩 (기본으로 접기 상태 · 팩 개봉하기 위) */}
             <div className="rounded-3xl border border-white/15 bg-slate-900/75 p-4">
               <button
                 type="button"
@@ -1046,6 +934,114 @@ export default function App() {
                 </div>
               )}
             </div>
+
+            {/* 4. 팩 개봉하기 */}
+            <div className="rounded-3xl border border-white/15 bg-slate-900/80 p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl">{activePackDef.icon}</span>
+                  <div>
+                    <h3 className="text-base font-black text-white">팩 개봉하기 · [{activePackDef.title}]</h3>
+                    <p className="text-xs text-slate-400">
+                      현재 가챠 보유 SOL: <strong className="text-cyan-300">{data.availableSol.toFixed(5)} SOL</strong> ·
+                      1팩 = 카드 3장 (즉시 도감 반영 및 포인트 지급)
+                    </p>
+                  </div>
+                </div>
+                {opening && (
+                  <div className="ycha-pack-opening rounded-xl bg-cyan-500/20 px-3 py-1.5 text-xs font-black text-cyan-200 border border-cyan-400/40">
+                    ✨ 카드 팩 개봉 중...
+                  </div>
+                )}
+              </div>
+
+              {!isPackUnlocked ? (
+                <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 py-6 text-center">
+                  <p className="text-sm font-bold text-amber-200">
+                    [{activePackDef.title}] 팩은 먼저 {activePackDef.unlockCost} Y포인트로 해금해야 뽑을 수 있습니다.
+                  </p>
+                  <button
+                    onClick={() => void callAction({ action: 'unlock_pack', packId: activePackDef.key })}
+                    className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-black text-slate-950 hover:bg-amber-300"
+                  >
+                    🔓 지금 {activePackDef.unlockCost} pt로 해금하기 (보유 {profile.points} pt)
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {data.pricing.bundles.map((b) => {
+                    const affordable = data.availableSol + 1e-9 >= b.solCost;
+                    return (
+                      <button
+                        key={b.count}
+                        disabled={opening || !affordable}
+                        onClick={() => setPendingOpenConfirm({ pack: activePackDef, bundle: b })}
+                        className={`group relative flex flex-col items-start justify-between rounded-2xl border p-4 text-left transition-all ${
+                          b.count === 10
+                            ? 'border-amber-400/50 bg-gradient-to-br from-amber-500/15 to-fuchsia-500/15 hover:brightness-110'
+                            : b.count === 5
+                            ? 'border-purple-400/40 bg-gradient-to-br from-purple-500/15 to-cyan-500/10 hover:brightness-110'
+                            : 'border-cyan-400/40 bg-slate-950/70 hover:border-cyan-300'
+                        } disabled:cursor-not-allowed disabled:opacity-45`}
+                      >
+                        <div className="flex w-full items-center justify-between">
+                          <span className="text-base font-black text-white">{b.label}</span>
+                          <span className="rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                            {b.badge}
+                          </span>
+                        </div>
+                        <div className="mt-3 flex w-full items-center justify-between">
+                          <span className="text-sm font-black text-cyan-300">{b.solCost} SOL</span>
+                          <span className="text-[11px] font-bold text-slate-300 group-hover:text-white">
+                            {affordable ? '개봉하기 →' : 'SOL 부족'}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Revealed Cards Showcase */}
+            {lastDrawn && lastDrawn.length > 0 && (
+              <div className="rounded-3xl border border-cyan-400/35 bg-gradient-to-b from-slate-900/95 to-slate-950 p-5 shadow-2xl">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold text-cyan-300">개봉 결과 (클릭하면 상단 3D 무대에 표시됩니다)</div>
+                    <h3 className="text-lg font-black text-white">{lastBanner}</h3>
+                  </div>
+                  <button
+                    onClick={() => setLastDrawn(null)}
+                    className="rounded-xl border border-white/15 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-300 hover:text-white"
+                  >
+                    접기
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+                  {lastDrawn.map((d, idx) => {
+                    const lv = profile.cards[d.card.id]?.level || 0;
+                    const pwr = calcCardPower(d.card, lv, d.newCount, xrCount, enhanceSteps);
+                    return (
+                      <HoloCard
+                        key={`${d.card.id}_${idx}`}
+                        card={d.card}
+                        count={d.newCount}
+                        level={lv}
+                        power={pwr}
+                        xrCount={xrCount}
+                        isNew={d.isNew}
+                        justXr={d.justXr}
+                        gainedPts={d.gainedPts}
+                        animDelayMs={Math.min(idx * 45, 700)}
+                        onClick={() => showcaseCard(d.card)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* 5. 실시간 Y챠 뽑기 히스토리 */}
             <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
@@ -1512,6 +1508,91 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Pack Open Confirmation Modal */}
+      {pendingOpenConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setPendingOpenConfirm(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-cyan-400/40 bg-[#0b1020] p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <span className="text-2xl">{pendingOpenConfirm.pack.icon}</span>
+                <div>
+                  <h2 className="text-base font-black text-white">카드 팩 구매 · 개봉 확인</h2>
+                  <p className="text-[11px] text-slate-400">SOL 차감 후 즉시 카드가 개봉됩니다.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPendingOpenConfirm(null)}
+                className="rounded-xl border border-white/10 bg-slate-900 p-1.5 text-slate-300 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-slate-950/75 p-4 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">선택 부스터 팩</span>
+                <span className="font-black text-white">
+                  {pendingOpenConfirm.pack.icon} {pendingOpenConfirm.pack.title}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">개봉 수량</span>
+                <span className="font-black text-cyan-300">
+                  {pendingOpenConfirm.bundle.label} ({pendingOpenConfirm.bundle.badge})
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-white/10 pt-2">
+                <span className="text-slate-300 font-bold">차감 SOL</span>
+                <span className="text-sm font-black text-amber-300">{pendingOpenConfirm.bundle.solCost} SOL</span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="text-slate-400">개봉 후 잔여 SOL</span>
+                <span className="font-bold text-slate-200">
+                  {Math.max(0, data.availableSol - pendingOpenConfirm.bundle.solCost).toFixed(5)} SOL
+                </span>
+              </div>
+            </div>
+
+            <p className="text-center text-xs font-bold text-slate-200">
+              정말 <span className="text-cyan-300">{pendingOpenConfirm.bundle.solCost} SOL</span>을 사용해{' '}
+              <span className="text-white">{pendingOpenConfirm.bundle.label}</span>을 구매 · 개봉하시겠습니까?
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingOpenConfirm(null)}
+                className="rounded-2xl border border-white/15 bg-slate-900 py-2.5 text-xs font-black text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={opening}
+                onClick={() => {
+                  const chosen = pendingOpenConfirm;
+                  setPendingOpenConfirm(null);
+                  void callOpen(
+                    { mode: 'sol_pack', packId: chosen.pack.key, count: chosen.bundle.count },
+                    `${chosen.pack.icon} ${chosen.pack.title} ${chosen.bundle.label}`
+                  );
+                }}
+                className="rounded-2xl bg-gradient-to-r from-cyan-400 to-sky-400 py-2.5 text-xs font-black text-slate-950 shadow-lg hover:brightness-110 disabled:opacity-50"
+              >
+                확인 · 개봉하기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Player Chip Picker Modal */}
       {showMemberPicker && (
