@@ -16,11 +16,12 @@ export interface UnityStageController {
 
 interface UnityStageCanvasProps {
   onControllerReady: (ctrl: UnityStageController) => void;
+  onCloseStage?: (prevMode: OverlayMode) => void;
 }
 
 type OverlayMode = 'idle' | 'pack_sealed' | 'pack_reveal' | 'enhance' | 'fuse';
 
-export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onControllerReady }) => {
+export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onControllerReady, onCloseStage }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const unityRef = useRef<UnityInstance | null>(null);
   const opSeqRef = useRef(0);
@@ -253,11 +254,10 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
   };
 
   const closeOverlay = () => {
+    const prev = overlayMode;
     setOverlayMode('idle');
     setExpanded(false);
-    if (heroHud) {
-      // Keep showcase alive cleanly
-    }
+    onCloseStage?.(prev);
   };
 
   return (

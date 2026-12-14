@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   Coins,
   Crown,
   Flame,
@@ -78,6 +79,8 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   const [claimErr, setClaimErr] = useState<string | null>(null);
   const [showHowTo, setShowHowTo] = useState(false);
+  const [showRateBanner, setShowRateBanner] = useState(false);
+  const [showBoosterPanel, setShowBoosterPanel] = useState(false);
   const [showMemberPicker, setShowMemberPicker] = useState(false);
   const [showNotices, setShowNotices] = useState(false);
   const [showHallOfFame, setShowHallOfFame] = useState(false);
@@ -280,31 +283,19 @@ export default function App() {
     [profile, xrCount, enhanceSteps]
   );
 
-  // Unity 준비 완료 또는 멤버 전환 시, 고정 프리렌 대신 해당 멤버의 대표 카드(최강/선반/데일리) 자동 표시
+  // Unity 준비 완료 또는 멤버 전환 시, 보유 중인 고레어도(MR/LR/UR 우선) 카드 중 랜덤 표시
   useEffect(() => {
     if (!unityReady || !data || !profile || data.member !== member) return;
     if (showcasedMemberRef.current === data.member) return;
     showcasedMemberRef.current = data.member;
 
-    let bestCard: YchaCardDef | null = null;
-    const shelfFirst = profile.favoriteShelf?.[0];
-    if (shelfFirst && (profile.cards[shelfFirst]?.count || 0) > 0) {
-      bestCard = cards.find((c) => c.id === shelfFirst) || null;
-    }
-    if (!bestCard) {
-      let bestPower = -1;
-      for (const c of cards) {
-        const entry = profile.cards[c.id];
-        if (!entry || (entry.count || 0) <= 0) continue;
-        const pwr = calcCardPower(c, entry.level || 0, entry.count, xrCount, enhanceSteps);
-        if (pwr > bestPower) {
-          bestPower = pwr;
-          bestCard = c;
-        }
-      }
-    }
-    showcaseCard(bestCard || data.dailyCard);
-  }, [unityReady, data, profile, cards, xrCount, enhanceSteps, showcaseCard]);
+    const owned = cards.filter((c) => (profile.cards[c.id]?.count || 0) > 0);
+    const topHigh = owned.filter((c) => c.tier === 'MR' || c.tier === 'LR' || c.tier === 'UR');
+    const midHigh = owned.filter((c) => c.tier === 'SSR' || c.tier === 'SR');
+    const pool = topHigh.length > 0 ? topHigh : midHigh.length > 0 ? midHigh : owned;
+    const picked = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : data.dailyCard;
+    showcaseCard(picked);
+  }, [unityReady, data, profile, cards, showcaseCard]);
 
   const triggerPullRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
@@ -712,7 +703,25 @@ export default function App() {
 
       <main className="mx-auto mt-5 max-w-6xl space-y-6 px-4">
         {/* Persistent Unity 6 3D Hologram / Pack / Forge Stage */}
-        <UnityStageCanvas onControllerReady={handleUnityControllerReady} />
+        <UnityStageCanvas
+          onControllerReady={handleUnityControllerReady}
+          onCloseStage={(prevMode) => {
+            if ((prevMode === 'pack_reveal' || prevMode === 'pack_sealed') && lastDrawn && lastDrawn.length > 0) {
+              const sorted = [...lastDrawn].sort(
+                (a, b) =>
+                  tierOrder.indexOf(a.card.tier) - tierOrder.indexOf(b.card.tier) ||
+                  b.card.basePower - a.card.basePower
+              );
+              const top = sorted[0];
+              if (top?.card) {
+                const lv = profile?.cards[top.card.id]?.level || 0;
+                const cnt = Math.max(1, top.newCount, profile?.cards[top.card.id]?.count || 1);
+                const pwr = calcCardPower(top.card, lv, cnt, xrCount, enhanceSteps);
+                unityCtrlRef.current?.showcase(top.card, lv, cnt, pwr, xrCount);
+              }
+            }
+          }}
+        />
 
         {claimErr && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-200">
@@ -728,156 +737,105 @@ export default function App() {
 
         {/* TAB 1: PACK OPENING */}
         {tab === 'open' && (
-          <div className="space-y-6">
-            {/* Hero Banner: Daily Card + Info */}
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="lg:col-span-2 rounded-3xl border border-cyan-500/25 bg-gradient-to-br from-slate-900/90 via-slate-900/75 to-cyan-950/35 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-bold text-cyan-300">
-                      크레인 가챠 SOL 연동 부스터
+          <div className="space-y-4">
+            {/* 1. 가챠에서 딴 SOL로 트레이딩 카드 팩을 개봉하세요! (기본으로 접기 상태) */}
+            <div className="rounded-3xl border border-cyan-500/25 bg-gradient-to-br from-slate-900/90 via-slate-900/75 to-cyan-950/35 p-4">
+              <button
+                type="button"
+                onClick={() => setShowRateBanner((v) => !v)}
+                className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-bold text-cyan-300">
+                    크레인 가챠 SOL 연동 부스터
+                  </span>
+                  <h2 className="mt-1.5 text-base font-black text-white sm:text-xl">
+                    가챠에서 딴 SOL로 트레이딩 카드 팩을 개봉하세요!
+                  </h2>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-black text-cyan-200">
+                  {showRateBanner ? (
+                    <>
+                      접기 <ChevronUp className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      확률 보기 <ChevronDown className="h-4 w-4" />
+                    </>
+                  )}
+                </span>
+              </button>
+
+              {showRateBanner && (
+                <div className="mt-3 border-t border-white/10 pt-3">
+                  <p className="text-xs text-slate-300">
+                    동일 카드를 <strong className="text-yellow-300">{xrCount}장</strong> 모으면 자동{' '}
+                    <strong className="text-yellow-300">XR 블랙골드 3D 홀로</strong>로 각성합니다. 세트 완성 시 보너스 포인트 + 칭호 지급!
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-7">
+                    {tierOrder.map((t) => {
+                      const td = tiers[t];
+                      return (
+                        <div key={t} className="rounded-xl border border-white/10 bg-black/35 px-2 py-2 text-center">
+                          <div className="text-xs font-black text-white">{td.label}</div>
+                          <div className="text-[11px] font-bold text-cyan-300">
+                            {td.rate > 0 ? `${td.rate}%` : '합성전용'}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {td.rate > 0 ? `+${td.newPts}/${td.dupPts}pt` : `⚔️ ${td.basePower.toLocaleString()}`}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. 오늘의 데일리 카드 */}
+            <div className="flex flex-col justify-between rounded-3xl border border-pink-500/30 bg-gradient-to-br from-pink-950/35 via-slate-900/90 to-slate-950 p-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-black text-pink-300">
+                  <CalendarHeart className="h-4 w-4" /> 오늘의 데일리 카드 ({data.today})
+                </span>
+                <span className="rounded-md bg-pink-500/20 px-2 py-0.5 text-[10px] font-black text-pink-200">
+                  1일 1회 무료
+                </span>
+              </div>
+
+              <div className="my-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/40 p-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-2xl">
+                  {data.dailyCard.emoji}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-white">
+                      {data.dailyCard.tier}
                     </span>
-                    <h2 className="mt-2 text-xl font-black text-white sm:text-2xl">
-                      가챠에서 딴 SOL로 트레이딩 카드 팩을 개봉하세요!
-                    </h2>
-                    <p className="mt-1 text-xs text-slate-300">
-                      동일 카드를 <strong className="text-yellow-300">{xrCount}장</strong> 모으면 자동{' '}
-                      <strong className="text-yellow-300">XR 블랙골드 3D 홀로</strong>로 각성합니다. 세트 완성 시 보너스 포인트 + 칭호 지급!
-                    </p>
+                    <span className="ycha-swipe-text block text-sm font-black text-white">{data.dailyCard.name}</span>
                   </div>
-                </div>
-
-                {/* Tier drop rates strip */}
-                <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-7">
-                  {tierOrder.map((t) => {
-                    const td = tiers[t];
-                    return (
-                      <div key={t} className="rounded-xl border border-white/10 bg-black/35 px-2 py-2 text-center">
-                        <div className="text-xs font-black text-white">{td.label}</div>
-                        <div className="text-[11px] font-bold text-cyan-300">
-                          {td.rate > 0 ? `${td.rate}%` : '합성전용'}
-                        </div>
-                        <div className="text-[10px] text-slate-400">
-                          {td.rate > 0 ? `+${td.newPts}/${td.dupPts}pt` : `⚔️ ${td.basePower.toLocaleString()}`}
-                        </div>
-                      </div>
-                    );
-                  })}
+                  <div className="ycha-swipe-text text-[11px] text-slate-400">
+                    {data.dailyCard.handle} · {data.dailyCard.subs}
+                  </div>
                 </div>
               </div>
 
-              {/* Daily Free Card */}
-              <div className="flex flex-col justify-between rounded-3xl border border-pink-500/30 bg-gradient-to-br from-pink-950/35 via-slate-900/90 to-slate-950 p-5">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-pink-300">
-                    <CalendarHeart className="h-4 w-4" /> 오늘의 데일리 카드 ({data.today})
-                  </span>
-                  <span className="rounded-md bg-pink-500/20 px-2 py-0.5 text-[10px] font-black text-pink-200">
-                    1일 1회 무료
-                  </span>
-                </div>
-
-                <div className="my-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/40 p-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-2xl">
-                    {data.dailyCard.emoji}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-white">
-                        {data.dailyCard.tier}
-                      </span>
-                      <span className="ycha-swipe-text block text-sm font-black text-white">{data.dailyCard.name}</span>
-                    </div>
-                    <div className="ycha-swipe-text text-[11px] text-slate-400">
-                      {data.dailyCard.handle} · {data.dailyCard.subs}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => void callOpen({ mode: 'daily' }, `📅 오늘의 데일리 카드 [${data.dailyCard.name}]`)}
-                  disabled={data.dailyClaimed || opening}
-                  className="w-full rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 py-2.5 text-xs font-black text-white shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
-                >
-                  {data.dailyClaimed ? '오늘 데일리 카드 수령 완료 ✓' : 'SOL 소모 없이 무료 수령하기!'}
-                </button>
-              </div>
+              <button
+                onClick={() => void callOpen({ mode: 'daily' }, `📅 오늘의 데일리 카드 [${data.dailyCard.name}]`)}
+                disabled={data.dailyClaimed || opening}
+                className="w-full rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 py-2.5 text-xs font-black text-white shadow-lg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {data.dailyClaimed ? '오늘 데일리 카드 수령 완료 ✓' : 'SOL 소모 없이 무료 수령하기!'}
+              </button>
             </div>
 
-            {/* Booster Pack Selector */}
-            <div>
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-black text-white">1. 부스터 팩 선택</h3>
-                <span className="text-xs text-slate-400">장르 팩을 해금하면 원하는 카테고리를 저격할 수 있습니다.</span>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {data.catalog.packs.map((pack) => {
-                  const unlocked = pack.unlockCost === 0 || profile.unlockedPacks.includes(pack.key);
-                  const active = selectedPack === pack.key;
-                  const packCardsCount =
-                    pack.key === 'all' ? cards.length : cards.filter((c) => c.pack === pack.key).length;
-                  const packOwnedCount = cards.filter(
-                    (c) => (pack.key === 'all' || c.pack === pack.key) && (profile.cards[c.id]?.count || 0) > 0
-                  ).length;
-
-                  return (
-                    <div
-                      key={pack.key}
-                      onClick={() => setSelectedPack(pack.key)}
-                      className={`relative cursor-pointer rounded-2xl border p-4 transition-all ${
-                        active
-                          ? 'border-cyan-400 bg-slate-900 shadow-[0_0_24px_rgba(34,211,238,0.22)]'
-                          : 'border-white/10 bg-slate-900/55 hover:border-white/25'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl"
-                            style={{ backgroundColor: `${pack.accent}22`, border: `1px solid ${pack.accent}55` }}
-                          >
-                            {pack.icon}
-                          </div>
-                          <div>
-                            <div className="text-sm font-black text-white">{pack.title}</div>
-                            <div className="text-[11px] text-slate-400">{pack.subtitle}</div>
-                          </div>
-                        </div>
-                        {unlocked ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                            <Unlock className="h-3 w-3" /> {packOwnedCount}/{packCardsCount}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                            <Lock className="h-3 w-3" /> {pack.unlockCost} pt
-                          </span>
-                        )}
-                      </div>
-
-                      {!unlocked && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void callAction({ action: 'unlock_pack', packId: pack.key });
-                          }}
-                          className="mt-3 w-full rounded-xl bg-amber-400/20 py-1.5 text-xs font-black text-amber-200 border border-amber-400/40 hover:bg-amber-400/30"
-                        >
-                          🔓 {pack.unlockCost} Y포인트로 팩 해금
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Pack Opening Buttons */}
+            {/* 3. 팩 개봉하기 */}
             <div className="rounded-3xl border border-white/15 bg-slate-900/80 p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">{activePackDef.icon}</span>
                   <div>
-                    <h3 className="text-base font-black text-white">2. [{activePackDef.title}] 개봉하기</h3>
+                    <h3 className="text-base font-black text-white">팩 개봉하기 · [{activePackDef.title}]</h3>
                     <p className="text-xs text-slate-400">
                       현재 가챠 보유 SOL: <strong className="text-cyan-300">{data.availableSol.toFixed(5)} SOL</strong> ·
                       1팩 = 카드 3장 (즉시 도감 반영 및 포인트 지급)
@@ -949,7 +907,7 @@ export default function App() {
               <div className="rounded-3xl border border-cyan-400/35 bg-gradient-to-b from-slate-900/95 to-slate-950 p-5 shadow-2xl">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-cyan-300">개봉 결과 (마우스를 올려 3D 홀로그램을 감상하세요!)</div>
+                    <div className="text-xs font-bold text-cyan-300">개봉 결과 (클릭하면 상단 3D 무대에 표시됩니다)</div>
                     <h3 className="text-lg font-black text-white">{lastBanner}</h3>
                   </div>
                   <button
@@ -984,7 +942,99 @@ export default function App() {
               </div>
             )}
 
-            {/* Recent Server Logs */}
+            {/* 4. 부스터 팩 (기본으로 접기 상태) */}
+            <div className="rounded-3xl border border-white/15 bg-slate-900/75 p-4">
+              <button
+                type="button"
+                onClick={() => setShowBoosterPanel((v) => !v)}
+                className="flex w-full items-center justify-between gap-2 text-left cursor-pointer"
+              >
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <h3 className="text-sm font-black text-white">부스터 팩</h3>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-bold text-cyan-200">
+                    {activePackDef.icon} {activePackDef.title}
+                  </span>
+                  <span className="text-[11px] text-slate-400 hidden sm:inline">
+                    장르 팩을 해금해 특정 카테고리를 저격할 수 있습니다
+                  </span>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-white/15 bg-slate-800 px-3 py-1.5 text-xs font-black text-slate-200">
+                  {showBoosterPanel ? (
+                    <>
+                      접기 <ChevronUp className="h-4 w-4" />
+                    </>
+                  ) : (
+                    <>
+                      팩 변경 · 해금 <ChevronDown className="h-4 w-4" />
+                    </>
+                  )}
+                </span>
+              </button>
+
+              {showBoosterPanel && (
+                <div className="mt-4 grid grid-cols-1 gap-3 border-t border-white/10 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {data.catalog.packs.map((pack) => {
+                    const unlocked = pack.unlockCost === 0 || profile.unlockedPacks.includes(pack.key);
+                    const active = selectedPack === pack.key;
+                    const packCardsCount =
+                      pack.key === 'all' ? cards.length : cards.filter((c) => c.pack === pack.key).length;
+                    const packOwnedCount = cards.filter(
+                      (c) => (pack.key === 'all' || c.pack === pack.key) && (profile.cards[c.id]?.count || 0) > 0
+                    ).length;
+
+                    return (
+                      <div
+                        key={pack.key}
+                        onClick={() => setSelectedPack(pack.key)}
+                        className={`relative cursor-pointer rounded-2xl border p-4 transition-all ${
+                          active
+                            ? 'border-cyan-400 bg-slate-900 shadow-[0_0_24px_rgba(34,211,238,0.22)]'
+                            : 'border-white/10 bg-slate-900/55 hover:border-white/25'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div
+                              className="flex h-11 w-11 items-center justify-center rounded-xl text-2xl"
+                              style={{ backgroundColor: `${pack.accent}22`, border: `1px solid ${pack.accent}55` }}
+                            >
+                              {pack.icon}
+                            </div>
+                            <div>
+                              <div className="text-sm font-black text-white">{pack.title}</div>
+                              <div className="text-[11px] text-slate-400">{pack.subtitle}</div>
+                            </div>
+                          </div>
+                          {unlocked ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                              <Unlock className="h-3 w-3" /> {packOwnedCount}/{packCardsCount}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                              <Lock className="h-3 w-3" /> {pack.unlockCost} pt
+                            </span>
+                          )}
+                        </div>
+
+                        {!unlocked && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void callAction({ action: 'unlock_pack', packId: pack.key });
+                            }}
+                            className="mt-3 w-full rounded-xl bg-amber-400/20 py-1.5 text-xs font-black text-amber-200 border border-amber-400/40 hover:bg-amber-400/30"
+                          >
+                            🔓 {pack.unlockCost} Y포인트로 팩 해금
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 5. 실시간 Y챠 뽑기 히스토리 */}
             <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
               <h3 className="mb-2.5 text-xs font-black uppercase tracking-wider text-slate-400">실시간 Y챠 뽑기 히스토리</h3>
               <div className="max-h-44 space-y-1.5 overflow-y-auto pr-1 text-xs">
