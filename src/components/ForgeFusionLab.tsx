@@ -19,6 +19,7 @@ interface ForgeFusionLabProps {
   xrCount: number;
   maxEnhance: number;
   enhanceSteps: YchaEnhanceStepDef[];
+  shatterLimits?: Record<YchaTierKey, number | null>;
   tierSynthRules: YchaTierSynthRule[];
   mythicRecipes: YchaMythicRecipeDef[];
   unityCtrl: UnityStageController | null;
@@ -34,6 +35,16 @@ export function calcCardPower(card: YchaCardDef, level: number, count: number, x
   return Math.round(card.basePower * mult * xrMult);
 }
 
+const DEFAULT_SHATTER_LIMITS: Record<YchaTierKey, number | null> = {
+  MR: 1,
+  LR: 2,
+  UR: 3,
+  SSR: 4,
+  SR: 5,
+  R: null,
+  N: null,
+};
+
 export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
   member,
   cid,
@@ -43,6 +54,7 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
   xrCount,
   maxEnhance,
   enhanceSteps,
+  shatterLimits,
   tierSynthRules,
   mythicRecipes,
   unityCtrl,
@@ -79,6 +91,10 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
   const activeLv = Math.max(0, Math.min(maxEnhance, activeEntry?.level || 0));
   const activeCount = activeEntry?.count || 0;
   const activeBonus = activeEntry?.failBonus || 0;
+  const activeFailCount = activeEntry?.failCount || 0;
+  const limitMap = shatterLimits || DEFAULT_SHATTER_LIMITS;
+  const activeShatterLimit = activeCard ? (limitMap[activeCard.tier] ?? null) : null;
+  const nextFailBreaks = activeShatterLimit !== null && activeFailCount + 1 >= activeShatterLimit;
   const step = activeLv < maxEnhance ? enhanceSteps[activeLv] : null;
   const canUseDup = activeCount >= 2;
   const effectiveUseDup = useDup && canUseDup;
@@ -118,7 +134,8 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
         Boolean(json.enhanced),
         json.count,
         json.newPower,
-        xrCount
+        xrCount,
+        Boolean(json.destroyed)
       );
       onToast(json.message, json.enhanced ? 'ok' : 'err');
       await onRefreshState();
@@ -337,7 +354,26 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
                         <span className="font-bold text-slate-200">최종 성공 확률</span>
                         <span className="font-black text-amber-300">{enhanceRate}%</span>
                       </div>
+                      <div className="flex justify-between items-center border-t border-white/10 pt-2">
+                        <span className="text-slate-300 font-bold">파괴 한계 (고레어도 위험)</span>
+                        {activeShatterLimit === null ? (
+                          <span className="font-black text-emerald-300">파괴 없음 (안전)</span>
+                        ) : (
+                          <span className={`font-black ${nextFailBreaks ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}>
+                            누적 실패 {activeFailCount} / {activeShatterLimit}회
+                          </span>
+                        )}
+                      </div>
                     </div>
+
+                    {nextFailBreaks && enhanceRate < 100 && (
+                      <div className="flex items-start gap-2 rounded-2xl border border-rose-500/60 bg-rose-950/50 px-3 py-2.5 text-[11px] font-bold text-rose-200">
+                        <ShieldAlert className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                        <span>
+                          ⚠️ 경고! 이번 강화에 실패하면 [{activeCard.tier}] {activeCard.name} 카드가 깨져서 영구 소멸합니다! (여분 카드 +25% 보너스 권장)
+                        </span>
+                      </div>
+                    )}
 
                     <label
                       className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs ${
@@ -364,8 +400,8 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
                     >
                       {busy ? '강화 연성 중...' : `🔨 강화하기 (${enhancePtsCost} pt)`}
                     </button>
-                    <p className="text-[11px] text-slate-400 text-center">
-                      * 실패 시 파괴/하락 없이 유지되며 다음 성공률 +10% 보너스가 쌓입니다.
+                    <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+                      * 실패 시 다음 확률 +10%가 누적되지만, <strong className="text-rose-300">고레어도(MR 1회 · LR 2회 · UR 3회 · SSR 4회 · SR 5회)</strong> 실패 누적 시 카드가 깨져 사라집니다! (R/N 안전)
                     </p>
                   </>
                 ) : (
@@ -385,6 +421,8 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
                 const entry = profile.cards[c.id];
                 const lv = entry?.level || 0;
                 const cnt = entry?.count || 0;
+                const fails = entry?.failCount || 0;
+                const sLim = limitMap[c.tier] ?? null;
                 const pwr = calcCardPower(c, lv, cnt, xrCount, enhanceSteps);
                 const selected = activeCard?.id === c.id;
                 return (
@@ -414,6 +452,9 @@ export const ForgeFusionLab: React.FC<ForgeFusionLabProps> = ({
                         </div>
                         <div className="text-[11px] text-slate-400">
                           ⚔️ {pwr.toLocaleString()} · ×{cnt}
+                          {sLim !== null && fails > 0 && (
+                            <span className="ml-1.5 text-rose-300 font-bold">· 💥{fails}/{sLim}</span>
+                          )}
                         </div>
                       </div>
                     </div>

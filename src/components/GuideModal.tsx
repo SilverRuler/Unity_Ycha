@@ -18,6 +18,7 @@ interface GuideModalProps {
   maxEnhance: number;
   guaranteeNewCost: number;
   enhanceSteps: YchaEnhanceStepDef[];
+  shatterLimits?: Record<YchaTierKey, number | null>;
   tierSynthRules: YchaTierSynthRule[];
   mythicRecipes: YchaMythicRecipeDef[];
   cards: YchaCardDef[];
@@ -32,6 +33,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({
   maxEnhance,
   guaranteeNewCost,
   enhanceSteps,
+  shatterLimits,
   tierSynthRules,
   mythicRecipes,
   cards,
@@ -195,7 +197,15 @@ export const GuideModal: React.FC<GuideModalProps> = ({
                 <strong className="text-white">전투력 배율</strong>: +10강 달성 시 기본 전투력의 <strong className="text-amber-300">4.2배</strong>! 동일 카드 <strong className="text-yellow-300">{xrCount}장</strong> 누적 시 자동 각성하는 <strong className="text-yellow-300">XR 블랙골드(×1.5배)</strong>와 중첩되면 최대 <strong className="text-cyan-300">6.3배</strong>까지 폭증합니다.
               </li>
               <li>
-                <strong className="text-white">안전 강화 &amp; 장인의 기운</strong>: 강화에 실패해도 <strong className="text-emerald-300">카드가 파괴되거나 등급이 하락하지 않습니다</strong>. 대신 다음 강화 성공률이 <strong className="text-emerald-300">+10%씩 누적(장인의 기운)</strong>됩니다.
+                <strong className="text-white">고레어도 파괴 리스크 &amp; 장인의 기운</strong>: 강화에 실패하면 다음 성공률이 <strong className="text-emerald-300">+10%씩 누적(장인의 기운)</strong>되지만, 높은 등급일수록 실패 누적 시 카드가 산산조각 깨져 사라집니다!
+                <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                  <span className="rounded-lg border border-rose-500/50 bg-rose-500/15 px-2 py-0.5 font-black text-rose-200">MR: {shatterLimits?.MR ?? 1}회 실패 시 파괴</span>
+                  <span className="rounded-lg border border-fuchsia-400/50 bg-fuchsia-500/15 px-2 py-0.5 font-black text-fuchsia-200">LR: {shatterLimits?.LR ?? 2}회 실패 시 파괴</span>
+                  <span className="rounded-lg border border-red-400/40 bg-red-500/15 px-2 py-0.5 font-black text-red-200">UR: {shatterLimits?.UR ?? 3}회</span>
+                  <span className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-black text-amber-200">SSR: {shatterLimits?.SSR ?? 4}회</span>
+                  <span className="rounded-lg border border-purple-400/40 bg-purple-500/15 px-2 py-0.5 font-black text-purple-200">SR: {shatterLimits?.SR ?? 5}회</span>
+                  <span className="rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 font-black text-emerald-200">R · N: 파괴 없음 (안전)</span>
+                </div>
               </li>
               <li>
                 <strong className="text-white">여분 카드 부스트</strong>: 동일 카드를 2장 이상 보유 중일 때 여분 1장을 함께 소모하면 <strong className="text-cyan-300">성공 확률 +25% · 포인트 비용 50% 할인</strong>이 적용됩니다. (+{maxEnhance}강 MAX 달성 시 텔레그램 알림!)

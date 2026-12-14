@@ -97,6 +97,7 @@ export interface YchaCardEntry {
   count: number;
   level?: number;
   failBonus?: number;
+  failCount?: number;
   firstAt?: number;
   lastAt?: number;
 }
@@ -184,6 +185,7 @@ export interface YchaStateResponse {
     xrCount: number;
     maxEnhance?: number;
     enhanceSteps?: YchaEnhanceStepDef[];
+    shatterLimits?: Record<YchaTierKey, number | null>;
     tierSynthRules?: YchaTierSynthRule[];
     mythicRecipes?: YchaMythicRecipeDef[];
   };

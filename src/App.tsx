@@ -1016,6 +1016,7 @@ export default function App() {
             xrCount={xrCount}
             maxEnhance={maxEnhance}
             enhanceSteps={enhanceSteps}
+            shatterLimits={data.catalog.shatterLimits}
             tierSynthRules={tierSynthRules}
             mythicRecipes={mythicRecipes}
             unityCtrl={unityCtrlRef.current}
@@ -1519,6 +1520,7 @@ export default function App() {
         maxEnhance={maxEnhance}
         guaranteeNewCost={data.pricing.guaranteeNewCost}
         enhanceSteps={enhanceSteps}
+        shatterLimits={data.catalog.shatterLimits}
         tierSynthRules={tierSynthRules}
         mythicRecipes={mythicRecipes}
         cards={cards}

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { ChevronLeft, ChevronRight, Sparkles, Maximize2, Minimize2, X } from 'lucide-react';
 import { loadYchaUnity, type UnityInstance } from '@/lib/unity';
+import { resolveCardTextureUrl } from '@/lib/cardArt';
 import { ychaSfx } from '@/lib/sfx';
 import type { YchaCardDef, YchaDrawnCard, YchaPackDef } from '@/types';
 
@@ -9,7 +10,7 @@ export interface UnityStageController {
   ready: boolean;
   showcase: (card: YchaCardDef, level: number, count: number, power: number, xrCount: number) => void;
   openPack: (pack: YchaPackDef, drawn: YchaDrawnCard[], bannerTitle: string, xrCount: number) => void;
-  enhance: (card: YchaCardDef, prevLevel: number, newLevel: number, success: boolean, count: number, power: number, xrCount: number) => void;
+  enhance: (card: YchaCardDef, prevLevel: number, newLevel: number, success: boolean, count: number, power: number, xrCount: number, destroyed?: boolean) => void;
   fuse: (mode: 'tier_up' | 'mythic', resultCard: YchaCardDef, materials: YchaCardDef[], count: number, power: number, xrCount: number, msg: string) => void;
 }
 
@@ -22,6 +23,9 @@ type OverlayMode = 'idle' | 'pack_sealed' | 'pack_reveal' | 'enhance' | 'fuse';
 export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onControllerReady }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const unityRef = useRef<UnityInstance | null>(null);
+  const opSeqRef = useRef(0);
+  const packPreparedRef = useRef(true);
+  const pendingTearRef = useRef(false);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -88,27 +92,44 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
   }, []);
 
   useEffect(() => {
-    const toPayload = (c: YchaCardDef, level = 0, count = 1, power = c.basePower, xrCount = 10, extra?: Record<string, unknown>) => ({
-      id: c.id,
-      name: c.name,
-      tier: c.tier,
-      subs: c.subs,
-      color: c.color,
-      img: c.img || '',
-      level,
-      count,
-      power,
-      isXr: count >= xrCount,
-      ...extra,
-    });
+    const toPayload = async (
+      c: YchaCardDef,
+      level = 0,
+      count = 1,
+      power = c.basePower,
+      xrCount = 10,
+      extra?: Record<string, unknown>
+    ) => {
+      const imgUrl = await resolveCardTextureUrl(c);
+      return {
+        id: c.id,
+        name: c.name,
+        tier: c.tier,
+        subs: c.subs,
+        color: c.color,
+        img: imgUrl || c.img || '',
+        level,
+        count,
+        power,
+        isXr: count >= xrCount,
+        ...extra,
+      };
+    };
 
     onControllerReady({
       ready,
       showcase(card, level, count, power, xrCount) {
+        const seq = ++opSeqRef.current;
         setHeroHud({ name: card.name, tier: card.tier, level, power, subs: card.subs });
-        unityRef.current?.SendMessage('Game', 'JsShowcase', JSON.stringify(toPayload(card, level, count, power, xrCount)));
+        void toPayload(card, level, count, power, xrCount).then((payload) => {
+          if (seq !== opSeqRef.current) return;
+          unityRef.current?.SendMessage('Game', 'JsShowcase', JSON.stringify(payload));
+        });
       },
       openPack(pack, drawn, title, xrCount) {
+        const seq = ++opSeqRef.current;
+        packPreparedRef.current = false;
+        pendingTearRef.current = false;
         setBannerTitle(title);
         setPackCards(drawn);
         setPackPage(0);
@@ -117,52 +138,84 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
         setResultText('');
         setOverlayMode('pack_sealed');
         setExpanded(true);
-        unityRef.current?.SendMessage(
-          'Game',
-          'JsOpenPack',
-          JSON.stringify({
-            packTitle: pack.title,
-            packAccent: pack.accent,
-            cards: drawn.map((d) =>
-              toPayload(d.card, 0, d.newCount, d.card.basePower, xrCount, { isNew: d.isNew, justXr: d.justXr })
-            ),
-          })
-        );
+        void Promise.all(
+          drawn.map((d) =>
+            toPayload(d.card, 0, d.newCount, d.card.basePower, xrCount, { isNew: d.isNew, justXr: d.justXr })
+          )
+        ).then((cardsPayload) => {
+          if (seq !== opSeqRef.current) return;
+          unityRef.current?.SendMessage(
+            'Game',
+            'JsOpenPack',
+            JSON.stringify({
+              packTitle: pack.title,
+              packAccent: pack.accent,
+              cards: cardsPayload,
+            })
+          );
+          packPreparedRef.current = true;
+          if (pendingTearRef.current) {
+            pendingTearRef.current = false;
+            unityRef.current?.SendMessage('Game', 'JsTearPack', '');
+          }
+        });
       },
-      enhance(card, prevLevel, newLevel, success, count, power, xrCount) {
-        setHeroHud({ name: card.name, tier: card.tier, level: newLevel, power, subs: card.subs });
-        setBannerTitle(`🔨 카드 강화 (+${prevLevel} → +${newLevel}강)`);
-        setResultText(success ? `⚡ +${newLevel}강 강화 성공! 전투력 ${power.toLocaleString()}` : `💥 강화 실패 (장인의 기운 +10% 누적)`);
+      enhance(card, prevLevel, newLevel, success, count, power, xrCount, destroyed = false) {
+        const seq = ++opSeqRef.current;
+        setHeroHud({ name: card.name, tier: card.tier, level: destroyed ? 0 : newLevel, power: destroyed ? 0 : power, subs: card.subs });
+        setBannerTitle(
+          destroyed
+            ? `💥 카드 파괴! [${card.tier}] ${card.name} (+${prevLevel}강)`
+            : `🔨 카드 강화 (+${prevLevel} → +${newLevel}강)`
+        );
+        setResultText(
+          destroyed
+            ? `💥 강화 실패 누적으로 카드가 산산조각 파괴되어 사라졌습니다!`
+            : success
+              ? `⚡ +${newLevel}강 강화 성공! 전투력 ${power.toLocaleString()}`
+              : `💥 강화 실패 (장인의 기운 +10% 누적)`
+        );
         setOverlayMode('enhance');
         setExpanded(true);
         ychaSfx.enhanceCharge();
-        unityRef.current?.SendMessage(
-          'Game',
-          'JsEnhance',
-          JSON.stringify({
-            card: toPayload(card, prevLevel, count, power, xrCount),
-            prevLevel,
-            newLevel,
-            success,
-          })
-        );
+        void toPayload(card, prevLevel, count, power, xrCount).then((cardPayload) => {
+          if (seq !== opSeqRef.current) return;
+          unityRef.current?.SendMessage(
+            'Game',
+            'JsEnhance',
+            JSON.stringify({
+              card: cardPayload,
+              prevLevel,
+              newLevel,
+              success,
+              destroyed,
+            })
+          );
+        });
       },
       fuse(mode, resultCard, materials, count, power, xrCount, msg) {
+        const seq = ++opSeqRef.current;
         setHeroHud({ name: resultCard.name, tier: resultCard.tier, level: 0, power, subs: resultCard.subs });
         setBannerTitle(mode === 'mythic' ? '🌌 초월 최강 합체 의식' : '🧬 카드 승급 합성');
         setResultText(msg);
         setOverlayMode('fuse');
         setExpanded(true);
         ychaSfx.enhanceCharge();
-        unityRef.current?.SendMessage(
-          'Game',
-          'JsFuse',
-          JSON.stringify({
-            mode,
-            resultCard: toPayload(resultCard, 0, count, power, xrCount),
-            materials: materials.map((m) => toPayload(m)),
-          })
-        );
+        void Promise.all([
+          toPayload(resultCard, 0, count, power, xrCount),
+          Promise.all(materials.map((m) => toPayload(m))),
+        ]).then(([resPayload, matPayloads]) => {
+          if (seq !== opSeqRef.current) return;
+          unityRef.current?.SendMessage(
+            'Game',
+            'JsFuse',
+            JSON.stringify({
+              mode,
+              resultCard: resPayload,
+              materials: matPayloads,
+            })
+          );
+        });
       },
     });
   }, [ready, onControllerReady]);
@@ -173,7 +226,11 @@ export const UnityStageCanvas: React.FC<UnityStageCanvasProps> = ({ onController
     if (overlayMode !== 'pack_sealed') return;
     ychaSfx.tear();
     setOverlayMode('pack_reveal');
-    unityRef.current?.SendMessage('Game', 'JsTearPack', '');
+    if (packPreparedRef.current) {
+      unityRef.current?.SendMessage('Game', 'JsTearPack', '');
+    } else {
+      pendingTearRef.current = true;
+    }
   };
 
   const flipAll = () => {
