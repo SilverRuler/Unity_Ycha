@@ -87,6 +87,7 @@ export default function App() {
   const [showHallOfFame, setShowHallOfFame] = useState(false);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showPackStage, setShowPackStage] = useState(false);
+  const packOpenSectionRef = useRef<HTMLDivElement>(null);
   const unityCtrlRef = useRef<UnityStageController | null>(null);
   const [unityReady, setUnityReady] = useState(false);
   const showcasedMemberRef = useRef<string>('');
@@ -936,7 +937,7 @@ export default function App() {
             </div>
 
             {/* 4. 팩 개봉하기 */}
-            <div className="rounded-3xl border border-white/15 bg-slate-900/80 p-5">
+            <div ref={packOpenSectionRef} className="rounded-3xl border border-white/15 bg-slate-900/80 p-5">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">{activePackDef.icon}</span>
@@ -1041,6 +1042,17 @@ export default function App() {
                   })}
                 </div>
               </div>
+            )}
+
+            {/* 뽑기 결과 맨 마지막 카드 바로 밑 ~ 실시간 히스토리 바로 위: 팩 개봉 바로 이동 */}
+            {lastDrawn && lastDrawn.length > 0 && (
+              <button
+                type="button"
+                onClick={() => packOpenSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                className="w-full rounded-2xl border border-cyan-400/50 bg-gradient-to-r from-cyan-500/20 via-sky-500/20 to-indigo-500/20 px-4 py-3.5 text-sm font-black text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,0.18)] transition hover:border-cyan-300 hover:brightness-110 active:scale-[0.99] cursor-pointer"
+              >
+                ⬆️ 팩 개봉으로 바로 이동
+              </button>
             )}
 
             {/* 5. 실시간 Y챠 뽑기 히스토리 */}
